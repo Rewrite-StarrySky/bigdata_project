@@ -33,6 +33,8 @@ export class Dataset {
       d.bb[bb] = { ...meta.backbones[bb], I, U, Ud };
     }
     [d.static, d.replay] = await Promise.all([json(`${base}/static.json`), json(`${base}/replay.json`)]);
+    // optional posters (pipeline/tmdb.py); only datasets with titles can be matched to TMDB
+    d.tmdb = meta.titles ? await json(`${base}/tmdb.json`).catch(() => null) : null;
     return d;
   }
 
@@ -44,6 +46,16 @@ export class Dataset {
   }
 
   title(i) { return this.titles ? this.titles[i] : `Movie #${i}`; }
+
+  // TMDB poster URL and page for item i, or null
+  poster(i, size = 'w185') {
+    const m = this.tmdb && this.tmdb.items[i];
+    return m && m[1] ? `${this.tmdb.image_base}${size}${m[1]}` : null;
+  }
+  tmdbPage(i) {
+    const m = this.tmdb && this.tmdb.items[i];
+    return m ? `https://www.themoviedb.org/movie/${m[0]}` : null;
+  }
 
   // prior at step t (t = -1 .. n_steps-1); counts row t+1
   prior(t) {

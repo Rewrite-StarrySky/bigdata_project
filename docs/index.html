@@ -13,14 +13,16 @@
     <div><b>When Popularity Moves</b><small>Group 1 · NYCU Big Data Analytics · Fall 2026</small></div>
   </div>
   <nav id="tabs">
-    <button data-tab="platform" class="on">Platform</button>
-    <button data-tab="replay">Replay</button>
-    <button data-tab="try">Try it yourself</button>
-    <button data-tab="operator">Operator knob</button>
-    <button data-tab="cost">Cost</button>
-    <button data-tab="evidence">Evidence</button>
+    <span class="modebadge">Back office</span>
+    <button data-tab="platform" data-mode="front" class="on">Platform</button>
+    <button data-tab="try" data-mode="front">Try it yourself</button>
+    <button data-tab="replay" data-mode="back">Replay</button>
+    <button data-tab="operator" data-mode="back">Operator knob</button>
+    <button data-tab="cost" data-mode="back">Cost</button>
+    <button data-tab="evidence" data-mode="back">Evidence</button>
   </nav>
   <div class="global">
+    <button id="modebtn" class="modebtn" title="Switch between the viewer site and the analysis back office">Back office ▸</button>
     <label>Dataset <select id="ds"><option value="ml1m">MovieLens-1M</option><option value="douban">Douban</option></select></label>
     <label>Backbone <select id="bb"><option value="mf">MF</option><option value="lightgcn">LightGCN</option></select></label>
   </div>
@@ -135,6 +137,10 @@
     <div id="gentable"></div>
   </section>
 </main>
+<footer class="tmdb-credit" id="tmdbcredit" hidden>
+  Movie posters and links: <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">The Movie Database (TMDB)</a>.
+  This product uses the TMDB API but is not endorsed or certified by TMDB.
+</footer>
 <div id="loading" class="loading">Loading data…</div>
 <script type="module" src="app.js"></script>
 </body>

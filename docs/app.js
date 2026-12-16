@@ -36,13 +36,16 @@ function initials(t) {
 
 function card(i, rank, truth, t) {
   const hit = truth && truth.has(i), head = D.head[i], tr = D.trend(i, t), title = D.title(i);
-  return `<div class="card${hit ? ' hit' : ''}" title="${esc(title)}">
-    <div class="poster" style="--h:${(i * 47) % 360}"><span class="rank">${rank}</span>
-      <span class="mono">${esc(D.titles ? initials(title) : '#' + i)}</span>
+  const src = D.poster(i), page = D.tmdbPage(i);
+  const img = src ? `<img src="${src}" alt="" loading="lazy" onerror="this.remove()">` : '';
+  const tag = page ? 'a' : 'div', link = page ? ` href="${page}" target="_blank" rel="noopener"` : '';
+  return `<${tag} class="card${hit ? ' hit' : ''}${src ? ' has-poster' : ''}" title="${esc(title)}"${link}>
+    <div class="poster" style="--h:${(i * 47) % 360}"><span class="mono">${esc(D.titles ? initials(title) : '#' + i)}</span>${img}
+      <span class="rank">${rank}</span>
       ${tr ? `<span class="trend ${tr > 0 ? 'up' : 'down'}">${tr > 0 ? '▲ rising' : '▼ fading'}</span>` : ''}</div>
     <div class="ttl">${esc(title)}</div>
     <div class="tags"><span class="tag ${head ? 'pop' : 'tail'}">${head ? 'Popular' : 'Long tail'}</span>${hit ? '<span class="tag hitt">watched</span>' : ''}</div>
-  </div>`;
+  </${tag}>`;
 }
 
 function engineRow(e, list, truth, t, extra = '') {
@@ -323,11 +326,24 @@ function renderEvidence() {
 }
 
 // ------------------------------------------------------------------ wiring
+// front = what a viewer of the platform sees; back office = the analysis of the recommendation algorithms
+const FRONT = ['platform', 'try'], BACK = ['replay', 'operator', 'cost', 'evidence'];
+const modeOf = tab => (BACK.includes(tab) ? 'back' : 'front');
+function setMode(mode, tab) {
+  state.tab = tab || (mode === 'back' ? (state.lastBack || 'replay') : (state.lastFront || 'platform'));
+  history.replaceState(null, '', mode === 'back' ? `#back-office/${state.tab}` : `#${state.tab}`);
+  render();
+}
 function render() {
+  const mode = modeOf(state.tab);
+  state[mode === 'back' ? 'lastBack' : 'lastFront'] = state.tab;
+  document.body.classList.toggle('back', mode === 'back');
+  $('#modebtn').textContent = mode === 'back' ? '◂ Back to the platform' : 'Back office ▸';
   document.querySelectorAll('.tab').forEach(s => s.classList.toggle('on', s.id === `tab-${state.tab}`));
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === state.tab));
   $('#rho').value = state.rho; $('#rhoval').textContent = state.rho.toFixed(2);
   $('#tryrho').value = state.rho; $('#tryrhoval').textContent = state.rho.toFixed(2);
+  $('#tmdbcredit').hidden = !D.tmdb;
   ({ platform: renderPlatform, replay: renderReplay, try: renderTry, operator: renderOperator, cost: () => renderCost(), evidence: renderEvidence })[state.tab]();
 }
 async function switchDataset(ds) {
@@ -348,7 +364,7 @@ function go(t) { state.t = Math.max(0, Math.min(nSteps() - 1, t)); render(); }
 
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.tab) { state.tab = b.dataset.tab; render(); }
+  if (b.dataset.tab) { setMode(modeOf(b.dataset.tab), b.dataset.tab); }
   if (b.dataset.add) { const p = state.picks[state.ds]; p.push(+b.dataset.add); $('#search').value = ''; renderTry(); }
   if (b.dataset.rm) { const p = state.picks[state.ds]; p.splice(p.indexOf(+b.dataset.rm), 1); renderTry(); }
   if (b.dataset.split) { state.split = b.dataset.split; renderEvidence(); }
@@ -380,6 +396,15 @@ $('#search').oninput = searchResults;
 $('#trystep').onchange = e => { state.tryStep = +e.target.value; renderTry(); };
 $('#clearpicks').onclick = () => { state.picks[state.ds] = []; $('#tryrows').innerHTML = ''; $('#tryinfo').innerHTML = ''; renderTry(); };
 $('#go').onclick = runTry;
+$('#modebtn').onclick = () => { stop(); setMode(modeOf(state.tab) === 'back' ? 'front' : 'back'); };
+// deep links: #try, #back-office, #back-office/cost …
+function fromHash() {
+  const h = location.hash.replace(/^#/, ''), [a, b] = h.split('/');
+  if (a === 'back-office') state.tab = BACK.includes(b) ? b : 'replay';
+  else if (FRONT.includes(a)) state.tab = a;
+}
+fromHash();
+window.addEventListener('hashchange', () => { fromHash(); if (D) render(); });
 $('#measure').onclick = measure;
 document.addEventListener('keydown', e => {
   if (state.tab !== 'platform' || e.target.matches('input, select')) return;

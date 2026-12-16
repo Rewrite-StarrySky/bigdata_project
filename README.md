@@ -50,6 +50,20 @@ growing after the first quarter of the test period (MF: +226 → +291 hits) whil
 (+354 → +714); on Douban both leads keep growing and the refreshed one stays ahead (+2,020 vs +1,634 hits with MF).
 See the Replay tab, "Extra hits over the backbone".
 
+### Movie posters (TMDB)
+
+MovieLens-1M titles are matched to [TMDB](https://www.themoviedb.org/) by title and release year
+(`pipeline/tmdb.py`), which writes TMDB ids and poster paths to `docs/data/ml1m/tmdb.json`; the browser loads the
+posters from TMDB's image server. The TMDB token is read from the environment on the machine that runs the script and
+is never stored in the repository or the website. Douban has no titles, so its items keep the colour cards.
+
+```powershell
+$env:TMDB_READ_TOKEN = '<API Read Access Token from themoviedb.org -> Settings -> API>'
+python pipeline/tmdb.py --handoff <path to demo_handoff>
+```
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
+
 ## How the numbers were produced (`pipeline/`)
 
 The pipeline reads the group's handoff folder (`data/`, `runs/`, which are not in this repository) and writes
