@@ -1,0 +1,126 @@
+# RecLab 交接文件（給接手的 Claude）
+
+更新：2026-12-17 · 程式碼狀態對應 commit `76cd587`；本文件在下一個 commit 才加入 repo（兩者都在 `origin/main`）。
+
+---
+
+## 1. 使用者與專案背景
+
+- 使用者用**繁體中文**溝通。他是 NYCU「巨量資料分析技術與應用」（Fall 2026）**第 1 組**的成員。
+- 原本的課堂專案叫 **When Popularity Moves**：在時間切分下，熱門度會漂移，DDC（KDD 2026）的去偏優勢因此消失。組內提出的方法是 TRP 和 C-TRP。
+- 使用者要求把網站改成 **RecLab：開放的推薦演算法評測平台**。目標是讓任何人（寫論文的研究者、做產品的團隊）都能帶自己的演算法進來，在固定的協定與指標下評比，並由後台報表分析演算法的優勢和劣勢。原專案變成平台上的 Case study。
+- 時程：
+  - 影片、投影片、題目登記表單：12/22 23:55 截止（E3）。
+  - Demo：12/23，第 1 組 10:10 第一個上場。
+  - 課程明訂 **AI 幻覺會扣分**，所以網站上每個數字都必須真的算過、可以追溯來源，絕不能編造。
+- Repo：https://github.com/Rewrite-StarrySky/bigdata_project （公開）。本機路徑：`C:\DATA\巨量資料\when-popularity-moves`。
+
+## 2. 使用者已確認的決定和限制（務必遵守）
+
+- **指標只用該領域論文常用、有出處的，不可自創。** 組內自訂的 TailRecall、HeadGap 只能出現在 Case study 頁。
+- **接入方式**：主要是上傳推薦清單（`user,item,rank`，使用資料集原始 ID），另有 Python 工具 `reclab.py`。網頁內的 JS 外掛編輯器列為第二階段。
+- **排行榜只在本機比較**：使用者的 runs 存在瀏覽器的 IndexedDB，不做公開提交。
+- **資料集**：組內原本的資料（ML-1M、Douban），加上常用的公開資料集。原始資料由使用者自己從官方下載，平台不轉發。ML-1M 的授權禁止轉發。
+- **Douban 是內部 track**，要等組員確認來源和授權後才能對外宣稱可重現。
+- **不再使用電影資料當網站主題**：已移除 TMDB 和海報功能。
+- **推送**：使用者之前授權過「直接推上去即時更新」，但他最新的指示是「**先停在這裡**」。下次要推送前，先問使用者。
+- 隱私：commit 作者使用 `Rewrite-StarrySky <Rewrite-StarrySky@users.noreply.github.com>`，絕不把使用者的 email 放進任何外部請求。
+- 下載檔案前，先說明檔名、來源和大小，等使用者同意。**不可關閉憑證檢查。**
+- GitHub Pages 和其他帳號設定由使用者自己操作，帳密也由使用者自己輸入。
+
+## 3. 環境（Windows 11，PowerShell 5.1；也有 Git Bash）
+
+| 用途 | 路徑 |
+|---|---|
+| Python venv（numpy、pandas、scipy） | `C:\Users\runru\AppData\Local\Temp\claude\s\594482581718\scratchpad\venv\Scripts\python.exe` |
+| Node v26.15.0（免安裝版，SHA256 已驗證） | `C:\Users\runru\AppData\Local\Temp\claude\s\594482581718\scratchpad\node\node-v26.15.0-win-x64\node.exe` |
+| git | `C:\Program Files\Git\cmd\git.exe`；推送前設 `GCM_INTERACTIVE=never`，憑證已存在認證管理員 |
+| 組內交接資料（唯讀） | `C:\DATA\巨量資料\demo_handoff\demo_handoff`（`data/`、`runs/`、`src/`） |
+| 官方原始資料（尚未取得） | 預期位置 `C:\DATA\巨量資料\datasets\ml-1m\ratings.dat`、`...\ml-100k\u.data` |
+
+- **PyTorch 和 sklearn 被 Smart App Control 擋住**，所以 Python 端只能用 numpy。`pipeline/common.py` 是把 `src/` 移植成 numpy 的版本。
+- winget 無法用使用者範圍安裝 Node，所以改用免安裝版。
+- GroupLens 的下載在命令列會出現憑證錯誤（unable to get local issuer certificate），瀏覽器窗格也下載不了。必須請使用者用自己的瀏覽器下載。
+- 本機網頁伺服器：`python -m http.server 8765 --bind 127.0.0.1 --directory docs`。目前沒有在執行，需要時再啟動。
+- Bash 工具裡的 `grep` 會出現 Permission denied，改用 Grep 工具或 PowerShell。
+- 暫存目錄（scratchpad）可能被系統清掉；如果 venv 或 Node 不見了，要重新建立（Node 需要先取得使用者同意才能下載）。
+
+## 4. 程式架構（commit 76cd587）
+
+```
+docs/                     GitHub Pages 根目錄
+  index.html, app.js, style.css    單頁網站：前台 4 頁 + 後台 Workspace 6 頁
+  lab/data.js      解析（ML .dat/.data/.csv、一般 CSV、已切分檔）、協定 A/B、checksum（SHA-256）、資料剖析與漂移分析
+  lab/core.js      CSR、topK、13 個指標（METRICS 含定義和出處）、caseStudyMetrics、讀取提交檔、
+                   timeSteps、userGroups、exposureByDecile、analyze、fingerprint、truthTailShare
+  lab/stats.js     成對 t 檢定、Wilcoxon（常態近似）、Holm 校正、bootstrap CI
+  lab/algos.js     Random、MostPop、RecentPop、ItemKNN、iALS、EASE（品項數 ≤ 5000）、xQuAD 重排序（binary、smooth）
+                   每個演算法都有 card（設計上的優缺點和參考文獻）及調參網格
+  lab/report.js    assess()：依固定規則產生「實測」的優勢和劣勢，每條附數字和 p 值；另有 compareMany、pareto
+  lab/store.js     IndexedDB 儲存使用者的 runs，可匯出或匯入 JSON
+  lab/worker.js    Web Worker：載入資料、跑演算法、為提交的清單評分、提供 Inspector 資料
+  lab/zip.js       用 DecompressionStream 解 GroupLens 的 zip
+  data/tracks/index.json, <track>/track.json + peruser.f32    參考排行榜（ml-1m.A、douban.A）
+  data/evidence.json        Case study 用（H1 漂移、Tmall、final 表）
+reclab.py                 Python 工具：split / evaluate / write_submission / topk_lists，規則與網頁相同
+pipeline/
+  lab_build.mjs   --check（引擎閘門）、--refs <tracks>（調參並產生參考結果）、--repro（重現閘門）
+  lab_test.mjs    單元測試（38 項）
+  group_lists.py  把組內的推薦清單輸出成提交檔，寫到 pipeline/cache/group_lists/（不 commit）
+  lab_crosscheck.py  reclab.py 和 JS 引擎的交叉驗證
+  common.py, export.py, evidence.py, find_head_ties.py   numpy 移植版和舊的驗證工具（引擎閘門會用到）
+```
+
+- 指標定義：
+  - NDCG 用二元相關度，IDCG 依 min(|T|, K) 計算。
+  - 長尾 Γ 的定義：依訓練互動數由高到低累加，占訓練互動前 80% 的品項是短頭，其餘為長尾（Abdollahpouri 2019）。
+  - Novelty = log2(|U| / k_i)（Zhou 2010）。
+  - Personalization = 1 − 共同品項數 / K，對所有使用者兩兩平均。
+- 使用者分群（只用來切片，不是指標）：
+  - 活躍度：依訓練互動數分三等分。
+  - 口味：niche / diverse / blockbuster = 依短頭占比排序的後 20%、中間 60%、前 20%（Abdollahpouri 2021）。
+- 參考結果的設定：在 valid 上以 NDCG@20 調參，再用 train+valid 重新訓練後評估 test。`peruser.f32` 只存 @20 的所有指標，以及 NDCG 和 Recall 的 @10、@50。
+- 使用者載入的資料會用 `fingerprint`（各項筆數）比對參考 track。比對成功時，使用者的 runs 會逐位使用者和參考結果做成對檢定。
+
+## 5. 已驗證
+
+- 引擎閘門 `node pipeline/lab_build.mjs --check`：組內 23 份清單用新引擎重算，和 Python 結果的最大差距是 5×10⁻⁷，PASS。
+- 單元測試 `node pipeline/lab_test.mjs`：38 項全部通過。t 檢定和 Wilcoxon 的 p 值與 scipy 一致。
+- 瀏覽器實測（1280×720）：
+  - 載入組內 ML-1M 已切分檔後，統計數字和組內 stats.json 相同。
+  - 上傳 TRP 清單後評分正常，NDCG@20 為 0.2790，報表各區塊都正常顯示。
+  - MostPop 在網頁算出的結果和 Node 相同（NDCG@20 0.2357）。
+  - Inspector 正常。
+  - console 沒有錯誤（Case study 的 bug 修正後）。
+- 最終建置選出的最佳參數，除了 Douban iALS 的 α = 2 剛好在網格上限之外，都在網格內部。前一次網格範圍到 10 時，也是 α = 2 勝出。
+  - ML-1M：RecentPop share=0.1；ItemKNN k=1000, shrink=100；iALS reg=100, α=0.25；EASE λ=20000。
+  - Douban：RecentPop share=0.01；ItemKNN k=2000, shrink=0；iALS reg=100, α=2。
+- 重要發現：時間切分下 RecentPop 很強。ML-1M 的 test NDCG@20 為 0.2648，高於所有個人化基準。
+
+## 6. 尚未完成（依優先順序）
+
+1. **交叉驗證 `pipeline/lab_crosscheck.py` 在 Douban 中斷**（exit 4）。ML-1M 的前 4 份清單都通過。
+   - 推測可能是 Python 逐使用者迴圈太慢，或是 subprocess 執行 node 時出錯；stderr 沒有被印出來。
+   - 建議先在 `run()` 裡印出 stderr，單獨對 Douban 跑一次找原因。
+   - 另外，前一次失敗是 ARP 相對誤差約 1e-9，原因是 float32 加總，已改成 float64 累加；修正後 ML-1M 已通過。
+2. **在瀏覽器把最終版走一遍**：最終建置之後、Case study 的 Tmall 切分鍵從 'time' 改成 'chronological' 之後，都還沒重新檢查。
+   - 測試資料放在 `docs/_localtest/`（已在 .gitignore 中），裡面有 ML-1M 切分檔和 `ml1m_mf_trp.csv`。可以用 JS 建立 DataTransfer 模擬拖放。
+   - 要確認 Case study 頁的「Project diagnostics」表格（runs 的 `caseStudy` 欄位）有正確顯示。
+3. **重現閘門，以及 ML-100K 和協定 B 的 track**：要等使用者把 `ml-1m.zip`、`ml-100k.zip` 下載到 `C:\DATA\巨量資料\datasets` 並解壓。
+   - 先跑 `node pipeline/lab_build.mjs --repro`，預期 998,539 筆、5,399 位使用者、3,258 個品項、train 798,832 筆。
+   - 閘門通過後，把印出的 checksum 填進 `lab_build.mjs` 裡 TRACKS 的 `checksum` 欄位，再跑 `--refs ml-1m.A ml-1m.B ml-100k.A ml-100k.B`。
+   - 注意：ml-1m.A 目前是從組內的已切分檔建立的，所以 track 的 checksum 還是 null。
+4. **GitHub Pages**：需要使用者到 Settings → Pages 開啟（main 分支、/docs 資料夾）。開好後用公開網址再測一次。
+5. **第二階段**：Amazon Reviews 2023、Gowalla、協定 C 的逐期提交、網頁內的 JS 外掛編輯器、ML-20M 級資料改用命令列處理。
+
+## 7. 已知的小問題
+
+- Inspector 在載入已切分檔時顯示的是內部 ID（因為已切分檔本來就是內部 ID）。載入官方原始檔時會顯示原始 ID，有 movies.dat 時也會顯示片名。
+- 提交的清單如果 APLT 剛好是 0，報表會同時出現「Popularity bias similar」和「Long tail almost absent」兩條。數字是對的，但措辭可以再調整。
+- 舊的 `pipeline/export.py` 如果不加 `--check` 執行，會重新產生舊網站的 `docs/data/<ds>/` 資料；只應該用 `--check` 模式執行。
+- `demo/` 是最早的 Streamlit 版本，只保留作為紀錄。
+
+## 8. 最後狀態
+
+- 使用者說「先停在這裡」，所以沒有進行中的工作，也沒有背景程序。
+- 下一步做什麼，請先問使用者。
