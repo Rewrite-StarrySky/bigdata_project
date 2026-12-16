@@ -1,0 +1,88 @@
+{
+ "args": {
+  "dataset": "tmall-buy-merged",
+  "data_path": "./dataset/",
+  "weight_decay": 0.0,
+  "seed": 1,
+  "tag": "to_reg0.001_s1",
+  "max_epochs": 50000,
+  "eval_step": 5,
+  "stopping_step": 10,
+  "ddc_max_epochs": 50000,
+  "epre_topk": 0.3,
+  "ddc_reg": 0.0001,
+  "skip_ddc": false,
+  "mf_reg": 0.001,
+  "load_model": "",
+  "order": "TO"
+ },
+ "mf": {
+  "valid": {
+   "recall@10": 0.0253,
+   "mrr@10": 0.0312,
+   "ndcg@10": 0.0221,
+   "hit@10": 0.0527,
+   "precision@10": 0.0061,
+   "map@10": 0.0165,
+   "averagepopularity@10": 2191.6555
+  },
+  "test": {
+   "recall@10": 0.0271,
+   "mrr@10": 0.0353,
+   "ndcg@10": 0.0251,
+   "hit@10": 0.0523,
+   "precision@10": 0.0058,
+   "map@10": 0.02,
+   "averagepopularity@10": 2172.4733
+  },
+  "model_file": "./saved/to_reg0.001_s1/BPR-Dec-15-2026_09-57-16.pth",
+  "minutes": 52.730997788906095
+ },
+ "e_pop": {
+  "low_line": 0,
+  "high_line": 75,
+  "pair_acc": 1.0,
+  "spearman_projection_vs_popularity": 0.8540928937888036
+ },
+ "ddc": {
+  "valid": {
+   "recall@10": 0.0256,
+   "mrr@10": 0.0315,
+   "ndcg@10": 0.0223,
+   "hit@10": 0.053,
+   "precision@10": 0.0062,
+   "map@10": 0.0167,
+   "averagepopularity@10": 2196.7255
+  },
+  "test": {
+   "recall@10": 0.0268,
+   "mrr@10": 0.0358,
+   "ndcg@10": 0.0252,
+   "hit@10": 0.0519,
+   "precision@10": 0.0058,
+   "map@10": 0.0201,
+   "averagepopularity@10": 2177.8292
+  },
+  "minutes": 65.14018861452739,
+  "alpha_mean": 0.0571066215634346,
+  "beta_mean": 0.38035741448402405,
+  "test_no_pop": {
+   "recall@10": 0.0264,
+   "mrr@10": 0.0346,
+   "ndcg@10": 0.0245,
+   "hit@10": 0.0513,
+   "precision@10": 0.0057,
+   "map@10": 0.0194,
+   "averagepopularity@10": 2132.8673
+  },
+  "test_only_pop": {
+   "recall@10": 0.0275,
+   "mrr@10": 0.0361,
+   "ndcg@10": 0.0258,
+   "hit@10": 0.0529,
+   "precision@10": 0.0058,
+   "map@10": 0.0206,
+   "averagepopularity@10": 2233.5364
+  }
+ }
+}
