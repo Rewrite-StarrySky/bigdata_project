@@ -3,145 +3,193 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>When Popularity Moves · Group 1</title>
+<title>RecLab · open benchmark for recommendation algorithms</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <div class="brand">
-    <span class="logo">▶</span>
-    <div><b>When Popularity Moves</b><small>Group 1 · NYCU Big Data Analytics · Fall 2026</small></div>
+    <span class="logo">R</span>
+    <div><b>RecLab</b><small>Fixed protocols · standard metrics · local and private</small></div>
   </div>
   <nav id="tabs">
-    <span class="modebadge">Back office</span>
-    <button data-tab="platform" data-mode="front" class="on">Platform</button>
-    <button data-tab="try" data-mode="front">Try it yourself</button>
-    <button data-tab="replay" data-mode="back">Replay</button>
-    <button data-tab="operator" data-mode="back">Operator knob</button>
-    <button data-tab="cost" data-mode="back">Cost</button>
-    <button data-tab="evidence" data-mode="back">Evidence</button>
+    <span class="modebadge">Workspace</span>
+    <button data-tab="overview" data-mode="front" class="on">Overview</button>
+    <button data-tab="benchmarks" data-mode="front">Benchmarks</button>
+    <button data-tab="leaderboard" data-mode="front">Leaderboard</button>
+    <button data-tab="metrics" data-mode="front">Metrics &amp; protocol</button>
+    <button data-tab="data" data-mode="back">1 · Data</button>
+    <button data-tab="run" data-mode="back">2 · Run / submit</button>
+    <button data-tab="runs" data-mode="back">3 · Runs</button>
+    <button data-tab="report" data-mode="back">4 · Report</button>
+    <button data-tab="inspector" data-mode="back">Inspector</button>
+    <button data-tab="case" data-mode="back">Case study</button>
   </nav>
   <div class="global">
-    <button id="modebtn" class="modebtn" title="Switch between the viewer site and the analysis back office">Back office ▸</button>
-    <label>Dataset <select id="ds"><option value="ml1m">MovieLens-1M</option><option value="douban">Douban</option></select></label>
-    <label>Backbone <select id="bb"><option value="mf">MF</option><option value="lightgcn">LightGCN</option></select></label>
+    <label>Track <select id="track"></select></label>
+    <button id="modebtn" class="modebtn">Workspace ▸</button>
   </div>
 </header>
 
 <main>
-  <!-- A + B: platform with step-by-step replay for one user -->
-  <section id="tab-platform" class="tab on">
-    <div class="bar">
-      <label>User <select id="user"></select></label>
-      <label>Order <select id="order"><option value="gain">Biggest gain of Ours over the backbone first</option><option value="id">By user id</option></select></label>
-      <div class="stepper">
-        <button id="prev" title="Previous step">◀</button>
-        <div id="steplabel" class="steplabel"></div>
-        <button id="next" title="Next step">▶</button>
-        <button id="play" class="primary">▶ Play</button>
-      </div>
-      <label>View <select id="view"><option value="all">Compare all three</option><option value="MF">Backbone only</option><option value="DDC">DDC only</option><option value="Ours">Ours only</option></select></label>
-    </div>
-    <div class="bar sub">
-      <label class="rho">Long-tail exposure ρ <input type="range" id="rho" min="0" max="1" step="0.05" value="0.25"><output id="rhoval">0.25</output></label>
-      <span class="hint">ρ = 0: plain recency anchor (TRP) · ρ = 1: match the user's own share of popular titles</span>
-    </div>
-    <div id="userinfo" class="userinfo"></div>
-    <div id="rows"></div>
-    <p class="foot" id="platformfoot"></p>
-  </section>
+<!-- ======================================================= FRONT -->
+<section class="tab on" id="tab-overview">
+  <div class="hero">
+    <h1>Test any recommendation algorithm under fixed, published rules.</h1>
+    <p class="lead">RecLab is an open evaluation platform for top-N recommendation. Train your model anywhere, in any language, on the platform's official split; upload the ranked lists; get the metrics the literature uses, significance tests against tuned baselines, and a report of where your algorithm is strong and where it fails. Your data and results never leave your browser.</p>
+    <div class="row-btns"><button class="primary" data-go="back:data">Open the workspace</button><button data-go="leaderboard">See the reference leaderboard</button></div>
+  </div>
+  <div class="tiles" id="ovtiles"></div>
+  <h3>How it works</h3>
+  <div class="steps3">
+    <div class="tile"><div class="k">1 · Same data, same split</div><p>Download a dataset from its official source and drop it into the workspace. The platform applies the published protocol and shows a checksum; <code>reclab.py split</code> gives the same checksum in Python.</p></div>
+    <div class="tile"><div class="k">2 · Your model, your code</div><p>Tune on <b>valid</b> only, refit on train+valid, rank <b>all</b> items for every test user, write <code>user,item,rank</code> with the dataset's original ids. Or run one of the built-in baselines right in the browser.</p></div>
+    <div class="tile"><div class="k">3 · Standard metrics, honest comparison</div><p>Accuracy, popularity bias and beyond-accuracy metrics as defined in the cited papers, paired significance tests with Holm correction, slices by user group and time, and a measured strengths-and-weaknesses report.</p></div>
+  </div>
+  <h3>Why fixed protocols?</h3>
+  <div class="evgrid">
+    <div><p id="ovwhy"></p><div class="chartbox" id="ovchart"></div></div>
+    <div><p class="note">The comparison table below is the platform's own reference result on the official time-based split (protocol A). Re-ranking results and the course project's methods are listed separately on the leaderboard.</p><div id="ovtable"></div></div>
+  </div>
+</section>
 
-  <!-- B: scoreboard over all test users -->
-  <section id="tab-replay" class="tab">
-    <h2>Replay the whole test period</h2>
-    <p class="lead" id="replaylead"></p>
-    <div class="seg" id="rview"><button data-rview="cum" class="on">Cumulative hits</button><button data-rview="gap">Extra hits over the backbone</button></div>
-    <div class="chartbox" id="replaychart"></div>
-    <div id="replaytable"></div>
-    <details class="method"><summary>How the replay works</summary>
-      <ul>
-        <li>At the start of each step, every engine recommends a top-20 to every test user who is active in that step.</li>
-        <li>Items the user consumed before that step (training history and earlier test steps) are excluded, for all engines alike.</li>
-        <li>A hit is a recommended title the user actually watched during that step.</li>
-        <li><b>MF</b> and <b>DDC</b> are trained once, before the test period, and never updated.</li>
-        <li><b>TRP (frozen)</b> keeps the popularity prior from the first day: it isolates the effect of refreshing.</li>
-        <li><b>Ours</b> recounts recent popularity (the most recent interactions before the step) at every step. No retraining.</li>
-      </ul>
-      <p>Computed offline by <code>pipeline/replay.py</code> over all test users, seed 0. The numbers on this page are read from <code>data/&lt;dataset&gt;/replay.json</code>.</p>
-    </details>
-  </section>
+<section class="tab" id="tab-benchmarks">
+  <h2>Benchmarks</h2>
+  <p class="lead">A track is a dataset plus a protocol. Every number on a track is computed on exactly the same split, so results on the same track can be compared.</p>
+  <div id="tracklist" class="trackcards"></div>
+  <div id="trackdetail"></div>
+</section>
 
-  <!-- Try it yourself -->
-  <section id="tab-try" class="tab">
-    <h2>Try it yourself</h2>
-    <p class="lead">Pick at least 5 titles you like and a point in time. All three engines recommend for you, live in this browser.</p>
-    <div class="trygrid">
-      <div>
-        <input id="search" type="search" placeholder="Search a title…" autocomplete="off">
-        <div id="results" class="results"></div>
-        <h4>Popular in the chosen period</h4>
-        <div id="quick" class="results"></div>
+<section class="tab" id="tab-leaderboard">
+  <h2>Reference leaderboard</h2>
+  <p class="lead" id="lblead"></p>
+  <div class="bar">
+    <label>K <select id="lbk"><option>10</option><option selected>20</option><option>50</option></select></label>
+    <label>Columns <select id="lbcols"><option value="acc">Accuracy</option><option value="bias">Popularity bias</option><option value="beyond">Beyond accuracy</option><option value="all">All</option></select></label>
+    <label><input type="checkbox" id="lbcase" checked> show course-project entries</label>
+    <span class="hint">Click a column to sort. ± is the 95% bootstrap interval of the mean over users.</span>
+  </div>
+  <div id="lbtable"></div>
+  <div id="lbfoot" class="foot"></div>
+</section>
+
+<section class="tab" id="tab-metrics">
+  <h2>Metrics &amp; protocol</h2>
+  <p class="lead">Only metrics that papers in the field commonly use to compare methods, each with its definition and source. No metric here is invented by the platform.</p>
+  <div id="metrictable"></div>
+  <h3>Protocols</h3>
+  <div id="protocols"></div>
+  <h3>Submission format</h3>
+  <pre class="code">user,item,rank
+1,2858,1
+1,260,2
+...            original dataset ids · rank 1 = best · at least 10 items per user (50 recommended) ·
+               one list for every user with test interactions · no item from that user's train+valid data</pre>
+  <h3>Python helper: <code>reclab.py</code></h3>
+  <p>One file, numpy and pandas only (<a href="https://github.com/Rewrite-StarrySky/bigdata_project/blob/main/reclab.py">reclab.py</a>). Its metrics are cross-checked against this page's engine to 1e-6.</p>
+  <pre class="code">python reclab.py split ratings.dat --format ml-1m --protocol A --out split_ml1m_A   # prints the checksum
+python reclab.py evaluate split_ml1m_A my_recs.csv                                   # same metrics as the platform
+
+import reclab
+s = reclab.load_split('split_ml1m_A')            # s.train / s.valid / s.test, internal ids; s.users, s.items
+lists = reclab.topk_lists(scores, s, users, K=50) # masks seen items, returns original ids
+reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
+  <h3>Statistics</h3>
+  <p>Per-user metric values are kept for every run. Comparisons use a paired t-test (or the Wilcoxon signed-rank test) over the same test users, with Holm–Bonferroni correction when several comparisons are made at once, the practice recommended for IR and recommender evaluation (Sakai 2016; Carterette 2012). Means are reported with 95% percentile bootstrap intervals (1,000 resamples of users).</p>
+</section>
+
+<!-- ======================================================= WORKSPACE -->
+<section class="tab" id="tab-data">
+  <h2>1 · Load a dataset</h2>
+  <p class="lead">Files are read and split inside this browser tab. Nothing is uploaded.</p>
+  <div id="drop" class="drop">
+    <b>Drop files here</b> or <label class="filebtn">choose files<input type="file" id="files" multiple hidden></label>
+    <div class="hint">ml-1m.zip / ml-100k.zip as downloaded from GroupLens, ratings.dat, u.data, ratings.csv, any CSV with user, item and timestamp columns, or a pre-split train.csv + valid.csv + test.csv</div>
+  </div>
+  <div class="bar">
+    <label>Protocol <select id="protocol"><option value="time">A · global time split</option><option value="random">B · random split (seed 2020)</option></select></label>
+    <label>Format <select id="format"><option value="auto">detect</option><option value="ml-1m">MovieLens ratings.dat</option><option value="ml-100k">MovieLens u.data</option><option value="ml-csv">MovieLens ratings.csv</option></select></label>
+  </div>
+  <div id="datainfo"></div>
+</section>
+
+<section class="tab" id="tab-run">
+  <h2>2 · Run a built-in algorithm or submit your own lists</h2>
+  <div id="runneeds" class="note"></div>
+  <div class="evgrid">
+    <div class="panel">
+      <h3>Submit recommendation lists</h3>
+      <div class="form">
+        <label>Method name <input id="s_name" placeholder="e.g. MyGNN (ours)"></label>
+        <label>Paper / repository link <input id="s_url" placeholder="https://…"></label>
+        <label>Short description <input id="s_desc" placeholder="what the method does differently"></label>
+        <label>Hyper-parameters <input id="s_params" placeholder="e.g. dim=64, lr=1e-3, layers=3"></label>
+        <label>Training time (s) <input id="s_time" type="number" min="0" step="any"></label>
+        <label class="chk"><input type="checkbox" id="s_valid"> hyper-parameters were tuned on valid only</label>
+        <label class="filebtn">choose submission file<input type="file" id="s_file" accept=".csv,.tsv,.txt" hidden></label>
+        <span id="s_fname" class="hint"></span>
+        <button class="primary" id="s_go" disabled>Validate and score</button>
       </div>
-      <div>
-        <h4>Your picks <span id="pickcount"></span></h4>
-        <div id="picks" class="chips"></div>
-        <label>When is "now"? <select id="trystep"></select></label>
-        <label class="rho">Long-tail exposure ρ <input type="range" id="tryrho" min="0" max="1" step="0.05" value="0.25"><output id="tryrhoval">0.25</output></label>
-        <div class="row-btns"><button id="clearpicks">Clear</button><button id="go" class="primary" disabled>Recommend for me</button></div>
-        <p class="note">Approximation: a new user's vector is the average of the picked titles' vectors (no retraining).
-          DDC uses the population-average α, β and a preference direction built from your picks, as in <code>src/ddc.py</code>.</p>
-      </div>
+      <div id="s_out"></div>
     </div>
-    <div id="tryinfo" class="userinfo"></div>
-    <div id="tryrows"></div>
-  </section>
-
-  <!-- D: operator knob -->
-  <section id="tab-operator" class="tab">
-    <h2>Operator knob: accuracy vs. long-tail exposure</h2>
-    <div class="bar">
-      <label class="rho big">ρ <input type="range" id="oprho" min="0" max="1" step="0.05" value="0.25"><output id="oprhoval">0.25</output></label>
-    </div>
-    <div class="tiles" id="optiles"></div>
-    <div class="chartbox" id="opchart"></div>
-    <p class="foot" id="opfoot"></p>
-  </section>
-
-  <!-- C: cost -->
-  <section id="tab-cost" class="tab">
-    <h2>Cost: what it takes to keep up</h2>
-    <div class="bar"><button id="measure" class="primary">Measure in this browser</button><span class="hint" id="measurenote"></span></div>
-    <div class="tiles" id="costtiles"></div>
-    <div id="costtable"></div>
-  </section>
-
-  <!-- E: evidence -->
-  <section id="tab-evidence" class="tab">
-    <h2>Evidence</h2>
-    <div class="evgrid">
-      <div>
-        <h3>H1 · Popularity drifts</h3>
-        <div class="chartbox" id="h1chart"></div>
-        <p class="foot" id="h1foot"></p>
+    <div class="panel">
+      <h3>Quick test with a built-in algorithm</h3>
+      <div class="form">
+        <label>Algorithm <select id="a_algo"></select></label>
+        <div id="a_params" class="params"></div>
+        <label>Re-rank <select id="a_rr"><option value="">none</option><option value="xquad-binary">xQuAD (binary)</option><option value="xquad-smooth">xQuAD (smooth)</option></select></label>
+        <label>λ (re-rank) <input id="a_lam" type="number" value="0.5" min="0" max="1" step="0.05"></label>
+        <button class="primary" id="a_go" disabled>Run</button>
       </div>
-      <div>
-        <h3>H2 · DDC on its own dataset (Tmall)</h3>
-        <div class="seg" id="split"><button data-split="random">Random split</button><button data-split="chronological" class="on">Chronological split</button></div>
-        <div id="tmallbig" class="tmallbig"></div>
-        <div id="tmalltable"></div>
-      </div>
+      <div id="a_card"></div>
+      <div id="a_out"></div>
     </div>
-    <h3>H3 · Main results (3 seeds, mean ± std, paired p vs MF)</h3>
-    <div id="finaltable"></div>
-    <h3>Generality: other anchor (PDA) and other backbone (LightGCN)</h3>
-    <div id="gentable"></div>
-  </section>
+  </div>
+</section>
+
+<section class="tab" id="tab-runs">
+  <h2>3 · Runs on this track</h2>
+  <p class="lead">Your runs are stored only in this browser. Reference runs come with the platform.</p>
+  <div class="bar"><button id="r_export">Export my runs (JSON)</button><label class="filebtn">Import runs<input type="file" id="r_import" accept=".json" hidden></label><span class="hint" id="r_hint"></span></div>
+  <div id="runtable"></div>
+</section>
+
+<section class="tab" id="tab-report">
+  <h2>4 · Report</h2>
+  <div class="bar">
+    <label>Run <select id="rp_run"></select></label>
+    <label>Test <select id="rp_test"><option value="t">paired t-test</option><option value="wilcoxon">Wilcoxon signed-rank</option></select></label>
+    <button id="rp_md">Export Markdown</button><button id="rp_csv">Export CSV</button>
+  </div>
+  <div id="rp_body"></div>
+</section>
+
+<section class="tab" id="tab-inspector">
+  <h2>Inspector</h2>
+  <p class="lead">Look at individual users: what they had, what they did in the test period, and what each run recommended. Needs the dataset loaded and runs made in this session.</p>
+  <div class="bar"><label>User <select id="in_user"></select></label><button id="in_prev">◀</button><button id="in_next">▶</button><label>Order <select id="in_order"><option value="id">by user id</option><option value="diff">largest NDCG@20 difference between the first two runs</option></select></label></div>
+  <div id="in_runs" class="checks"></div>
+  <div id="in_body"></div>
+</section>
+
+<section class="tab" id="tab-case">
+  <h2>Case study · When Popularity Moves</h2>
+  <p class="lead">The research that motivated protocol A: under a time-based split, popularity drifts, and a popularity-debiasing method (DDC, KDD 2026) loses its advantage. Course project, Group 1, NYCU Big Data Analytics, Fall 2026.</p>
+  <div class="bar"><label>Dataset <select id="c_ds"><option value="ml1m">MovieLens-1M</option><option value="douban">Douban</option></select></label></div>
+  <div class="evgrid">
+    <div><h3>Popularity drifts</h3><div class="chartbox" id="h1chart"></div><p class="foot" id="h1foot"></p></div>
+    <div><h3>DDC on its own Tmall data</h3><div class="seg" id="split"><button data-split="chronological" class="on">time split</button><button data-split="random">random split</button></div>
+      <div class="tmallbig" id="tmallbig"></div><div id="tmalltable"></div></div>
+  </div>
+  <h3>Project results (3 seeds)</h3><div id="finaltable"></div>
+  <h3>Generality</h3><div id="gentable"></div>
+  <h3>Project diagnostics on the platform engine</h3>
+  <p class="note">TailRecall and HeadGap are the project's own diagnostics, not platform metrics; they are shown here only. The project's lists are also on the leaderboard as course-project entries.</p>
+  <div id="casediag"></div>
+</section>
 </main>
-<footer class="tmdb-credit" id="tmdbcredit" hidden>
-  Movie posters and links: <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">The Movie Database (TMDB)</a>.
-  This product uses the TMDB API but is not endorsed or certified by TMDB.
-</footer>
-<div id="loading" class="loading">Loading data…</div>
+<div class="loading" id="loading">Loading…</div>
+<div class="toast" id="toast"></div>
 <script type="module" src="app.js"></script>
 </body>
 </html>
