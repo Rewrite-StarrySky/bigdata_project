@@ -9,3 +9,9 @@ saved/
 saved_finetune/
 dataset/
 .DS_Store
+
+# raw data, trained models and caches stay local (ML-1M / Douban may not be redistributed)
+/data/
+/runs/
+*.pt
+pipeline/cache/

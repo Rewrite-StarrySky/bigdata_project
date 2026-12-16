@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Engine parity test · When Popularity Moves</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 2rem; color: #1d2433; }
+  .pass { color: #1a7f37; } .fail { color: #c62828; font-weight: 600; }
+  td, th { padding: 2px 10px; text-align: left; } table { border-collapse: collapse; }
+</style>
+</head>
+<body>
+<h1>Engine parity test</h1>
+<p>Checks that <code>engine.js</code> returns exactly the top-20 lists of the Python float64 reference
+(<code>pipeline/export.py</code>, <code>parity.json</code>) for 20 sample users × 3 steps × 2 backbones, per dataset.</p>
+<div id="out">Running…</div>
+<script type="module">
+import { Dataset } from './engine.js';
+const out = document.getElementById('out');
+const rows = []; let pass = 0, fail = 0; const failures = [];
+for (const ds of ['ml1m', 'douban']) {
+  const d = await Dataset.load(ds);
+  const par = await (await fetch(`data/${ds}/parity.json`)).json();
+  let p = 0, f = 0;
+  for (const c of par.cases) {
+    const j = c.user_index, u = d.meta.users[j];
+    const base = { bb: c.bb, uvec: d.userVec(c.bb, j), uddc: d.userVec(c.bb, j, true), seen: d.seenBefore(j, c.step), t: c.step, hu: u.hu };
+    const got = {
+      MF: d.recommend({ ...base, engine: 'MF' }),
+      DDC: d.recommend({ ...base, engine: 'DDC' }),
+      'TRP|0': d.recommend({ ...base, engine: 'TRP' }),
+    };
+    for (const r of [0, 0.25, 0.5, 1.0]) got[`C-TRP|${r}`] = d.recommend({ ...base, engine: 'C-TRP', rho: r });
+    const want = { MF: c.MF, DDC: c.DDC, 'TRP|0': c.TRP.top };
+    for (const r of [0, 0.25, 0.5, 1.0]) want[`C-TRP|${r}`] = c.TRP[String(r === 1 ? '1.0' : r)];
+    for (const k of Object.keys(want)) {
+      const ok = JSON.stringify(got[k]) === JSON.stringify(want[k]);
+      if (ok) p++; else { f++; failures.push(`${ds} ${c.bb} step ${c.step} user#${j} ${k}`); }
+    }
+  }
+  rows.push(`<tr><td>${ds}</td><td class="pass">${p} pass</td><td class="${f ? 'fail' : 'pass'}">${f} fail</td></tr>`);
+  pass += p; fail += f;
+}
+out.innerHTML = `<table><tr><th>dataset</th><th></th><th></th></tr>${rows.join('')}</table>
+  <h2 class="${fail ? 'fail' : 'pass'}">${fail ? 'FAIL' : 'ALL PASS'}: ${pass} lists match, ${fail} differ</h2>
+  ${failures.slice(0, 30).map(x => `<div class="fail">${x}</div>`).join('')}`;
+window.__parity = { pass, fail, failures };
+</script>
+</body>
+</html>
