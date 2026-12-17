@@ -7,24 +7,33 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top">
+<aside class="side">
   <div class="brand">
-    <span class="logo">R</span>
-    <div><b>RecLab</b><small>Fixed protocols · standard metrics · local and private</small></div>
+    <span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M5 19V11M10 19V5M15 19v-6M20 19V8"/></svg></span>
+    <div><b>RecLab</b><small>Recommender evaluation platform</small></div>
   </div>
   <nav id="tabs">
-    <span class="modebadge">Workspace</span>
-    <button data-tab="overview" data-mode="front" class="on">Overview</button>
-    <button data-tab="benchmarks" data-mode="front">Benchmarks</button>
-    <button data-tab="leaderboard" data-mode="front">Leaderboard</button>
-    <button data-tab="metrics" data-mode="front">Metrics &amp; protocol</button>
-    <button data-tab="data" data-mode="back">1 · Data</button>
-    <button data-tab="run" data-mode="back">2 · Run / submit</button>
-    <button data-tab="runs" data-mode="back">3 · Runs</button>
-    <button data-tab="report" data-mode="back">4 · Report</button>
-    <button data-tab="inspector" data-mode="back">Inspector</button>
-    <button data-tab="case" data-mode="back">Case study</button>
+    <div class="navgroup">Platform</div>
+    <button data-tab="overview" data-mode="front" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Overview</button>
+    <button data-tab="benchmarks" data-mode="front"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="2.5"/><path d="M4 5.5v13c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-13M4 12c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5"/></svg>Benchmarks</button>
+    <button data-tab="leaderboard" data-mode="front"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 20V10M12 20V4M17 20v-7"/></svg>Leaderboard</button>
+    <button data-tab="metrics" data-mode="front"><svg viewBox="0 0 24 24"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h3"/></svg>Metrics &amp; protocol</button>
+    <div class="navgroup">Workspace</div>
+    <button data-tab="data" data-mode="back"><svg viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>1 · Data</button>
+    <button data-tab="run" data-mode="back"><svg viewBox="0 0 24 24"><path d="M7 4l12 8-12 8z"/></svg>2 · Run / submit</button>
+    <button data-tab="runs" data-mode="back"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>3 · Runs</button>
+    <button data-tab="report" data-mode="back"><svg viewBox="0 0 24 24"><path d="M4 19l5-6 4 3 7-9"/><path d="M15 7h5v5"/></svg>4 · Report</button>
+    <button data-tab="inspector" data-mode="back"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>Inspector</button>
+    <div class="navgroup">Research</div>
+    <button data-tab="case" data-mode="back"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3"/></svg>Case study</button>
   </nav>
+  <div class="sidefoot"><span class="dotok"></span>Runs locally in this browser.<br>No data leaves your machine.</div>
+</aside>
+
+<div class="shell">
+<header class="top">
+  <div class="crumb" id="crumb"></div>
+  <span class="modebadge">Workspace</span>
   <div class="global">
     <label>Track <select id="track"></select></label>
     <button id="modebtn" class="modebtn">Workspace ▸</button>
@@ -32,24 +41,28 @@
 </header>
 
 <main>
-<!-- ======================================================= FRONT -->
+<!-- ======================================================= PLATFORM -->
 <section class="tab on" id="tab-overview">
   <div class="hero">
+    <div class="eyebrow">Open benchmark · top-N recommendation</div>
     <h1>Test any recommendation algorithm under fixed, published rules.</h1>
     <p class="lead">RecLab is an open evaluation platform for top-N recommendation. Train your model anywhere, in any language, on the platform's official split; upload the ranked lists; get the metrics the literature uses, significance tests against tuned baselines, and a report of where your algorithm is strong and where it fails. Your data and results never leave your browser.</p>
     <div class="row-btns"><button class="primary" data-go="back:data">Open the workspace</button><button data-go="leaderboard">See the reference leaderboard</button></div>
   </div>
   <div class="tiles" id="ovtiles"></div>
+  <div class="grid2">
+    <div class="card"><h3>Reference baselines</h3><p class="sub" id="ovsub"></p><div class="chartbox" id="ovbars"></div></div>
+    <div class="card"><h3>Why fixed protocols? Popularity drifts</h3><p class="sub">Each training window, valid and test compared with the first window and with overall training popularity.</p><div class="chartbox" id="ovchart"></div><p class="foot" id="ovwhy"></p></div>
+  </div>
+  <div class="grid21">
+    <div class="card"><h3>Accuracy vs long-tail share</h3><p class="sub">Every reference run on this track: higher is more accurate, further right recommends more long-tail items.</p><div class="chartbox" id="ovscatter"></div></div>
+    <div class="card"><h3>Baselines on the official split</h3><p class="sub">The platform's own reference result (protocol A). Re-ranking and course-project runs are on the leaderboard.</p><div id="ovtable"></div></div>
+  </div>
   <h3>How it works</h3>
   <div class="steps3">
     <div class="tile"><div class="k">1 · Same data, same split</div><p>Download a dataset from its official source and drop it into the workspace. The platform applies the published protocol and shows a checksum; <code>reclab.py split</code> gives the same checksum in Python.</p></div>
     <div class="tile"><div class="k">2 · Your model, your code</div><p>Tune on <b>valid</b> only, refit on train+valid, rank <b>all</b> items for every test user, write <code>user,item,rank</code> with the dataset's original ids. Or run one of the built-in baselines right in the browser.</p></div>
     <div class="tile"><div class="k">3 · Standard metrics, honest comparison</div><p>Accuracy, popularity bias and beyond-accuracy metrics as defined in the cited papers, paired significance tests with Holm correction, slices by user group and time, and a measured strengths-and-weaknesses report.</p></div>
-  </div>
-  <h3>Why fixed protocols?</h3>
-  <div class="evgrid">
-    <div><p id="ovwhy"></p><div class="chartbox" id="ovchart"></div></div>
-    <div><p class="note">The comparison table below is the platform's own reference result on the official time-based split (protocol A). Re-ranking results and the course project's methods are listed separately on the leaderboard.</p><div id="ovtable"></div></div>
   </div>
 </section>
 
@@ -67,9 +80,13 @@
     <label>K <select id="lbk"><option>10</option><option selected>20</option><option>50</option></select></label>
     <label>Columns <select id="lbcols"><option value="acc">Accuracy</option><option value="bias">Popularity bias</option><option value="beyond">Beyond accuracy</option><option value="all">All</option></select></label>
     <label><input type="checkbox" id="lbcase" checked> show course-project entries</label>
-    <span class="hint">Click a column to sort. ± is the 95% bootstrap interval of the mean over users.</span>
+    <span class="hint">Click a column header to sort; the chart follows. ± is the 95% bootstrap interval of the mean over users.</span>
   </div>
-  <div id="lbtable"></div>
+  <div class="grid21">
+    <div class="card"><h3 id="lbcharttitle">Ranking</h3><p class="sub">Mean over test users with 95% bootstrap interval where per-user values are stored.</p><div class="chartbox" id="lbchart"></div></div>
+    <div class="card"><h3>Accuracy vs long-tail share</h3><p class="sub">NDCG vs APLT at the selected K. Dashed: Pareto front.</p><div class="chartbox" id="lbscatter"></div></div>
+  </div>
+  <div class="tablewrap" id="lbtable"></div>
   <div id="lbfoot" class="foot"></div>
 </section>
 
@@ -78,7 +95,7 @@
   <p class="lead">Only metrics that papers in the field commonly use to compare methods, each with its definition and source. No metric here is invented by the platform.</p>
   <div id="metrictable"></div>
   <h3>Protocols</h3>
-  <div id="protocols"></div>
+  <div class="panel" id="protocols"></div>
   <h3>Submission format</h3>
   <pre class="code">user,item,rank
 1,2858,1
@@ -95,7 +112,7 @@ s = reclab.load_split('split_ml1m_A')            # s.train / s.valid / s.test, i
 lists = reclab.topk_lists(scores, s, users, K=50) # masks seen items, returns original ids
 reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
   <h3>Statistics</h3>
-  <p>Per-user metric values are kept for every run. Comparisons use a paired t-test (or the Wilcoxon signed-rank test) over the same test users, with Holm–Bonferroni correction when several comparisons are made at once, the practice recommended for IR and recommender evaluation (Sakai 2016; Carterette 2012). Means are reported with 95% percentile bootstrap intervals (1,000 resamples of users).</p>
+  <div class="panel"><p style="margin:0">Per-user metric values are kept for every run. Comparisons use a paired t-test (or the Wilcoxon signed-rank test) over the same test users, with Holm–Bonferroni correction when several comparisons are made at once, the practice recommended for IR and recommender evaluation (Sakai 2016; Carterette 2012). Means are reported with 95% percentile bootstrap intervals (1,000 resamples of users).</p></div>
 </section>
 
 <!-- ======================================================= WORKSPACE -->
@@ -103,6 +120,7 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
   <h2>1 · Load a dataset</h2>
   <p class="lead">Files are read and split inside this browser tab. Nothing is uploaded.</p>
   <div id="drop" class="drop">
+    <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
     <b>Drop files here</b> or <label class="filebtn">choose files<input type="file" id="files" multiple hidden></label>
     <div class="hint">ml-1m.zip / ml-100k.zip as downloaded from GroupLens, ratings.dat, u.data, ratings.csv, any CSV with user, item and timestamp columns, or a pre-split train.csv + valid.csv + test.csv</div>
   </div>
@@ -151,7 +169,8 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
   <h2>3 · Runs on this track</h2>
   <p class="lead">Your runs are stored only in this browser. Reference runs come with the platform.</p>
   <div class="bar"><button id="r_export">Export my runs (JSON)</button><label class="filebtn">Import runs<input type="file" id="r_import" accept=".json" hidden></label><span class="hint" id="r_hint"></span></div>
-  <div id="runtable"></div>
+  <div class="card"><h3>NDCG@20 of every run on this track</h3><p class="sub">Your runs in blue, reference baselines in grey, re-ranked in aqua, course project in orange.</p><div class="chartbox" id="runchart"></div></div>
+  <div class="tablewrap" id="runtable"></div>
 </section>
 
 <section class="tab" id="tab-report">
@@ -176,20 +195,25 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
   <h2>Case study · When Popularity Moves</h2>
   <p class="lead">The research that motivated protocol A: under a time-based split, popularity drifts, and a popularity-debiasing method (DDC, KDD 2026) loses its advantage. Course project, Group 1, NYCU Big Data Analytics, Fall 2026.</p>
   <div class="bar"><label>Dataset <select id="c_ds"><option value="ml1m">MovieLens-1M</option><option value="douban">Douban</option></select></label></div>
-  <div class="evgrid">
-    <div><h3>Popularity drifts</h3><div class="chartbox" id="h1chart"></div><p class="foot" id="h1foot"></p></div>
-    <div><h3>DDC on its own Tmall data</h3><div class="seg" id="split"><button data-split="chronological" class="on">time split</button><button data-split="random">random split</button></div>
-      <div class="tmallbig" id="tmallbig"></div><div id="tmalltable"></div></div>
+  <div class="grid2">
+    <div class="card"><h3>Popularity drifts</h3><p class="sub">How far each window's popularity is from the global training popularity.</p><div class="chartbox" id="h1chart"></div><p class="foot" id="h1foot"></p></div>
+    <div class="card"><h3>DDC on its own Tmall data</h3><div class="seg" id="split"><button data-split="chronological" class="on">time split</button><button data-split="random">random split</button></div>
+      <div class="tmallbig" id="tmallbig"></div><div class="chartbox" id="tmallchart"></div><div id="tmalltable"></div></div>
   </div>
-  <h3>Project results (3 seeds)</h3><div id="finaltable"></div>
-  <h3>Generality</h3><div id="gentable"></div>
-  <h3>Project diagnostics on the platform engine</h3>
-  <p class="note">TailRecall and HeadGap are the project's own diagnostics, not platform metrics; they are shown here only. The project's lists are also on the leaderboard as course-project entries.</p>
-  <div id="casediag"></div>
+  <div class="grid2">
+    <div class="card"><h3>Project results (3 seeds)</h3><div id="finaltable"></div></div>
+    <div class="card"><h3>Generality</h3><div id="gentable"></div></div>
+  </div>
+  <div class="card"><h3>Project diagnostics on the platform engine</h3>
+  <p class="sub">TailRecall and HeadGap are the project's own diagnostics, not platform metrics; they are shown here only. The project's lists are also on the leaderboard as course-project entries.</p>
+  <div class="chartbox" id="casechart"></div>
+  <div id="casediag"></div></div>
 </section>
 </main>
+</div>
 <div class="loading" id="loading">Loading…</div>
 <div class="toast" id="toast"></div>
+<div class="tip" id="tip"></div>
 <script type="module" src="app.js"></script>
 </body>
 </html>
