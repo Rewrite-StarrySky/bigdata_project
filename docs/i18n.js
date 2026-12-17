@@ -15,6 +15,9 @@ export const tr = (en, zh) => (lang === 'zh' ? zh : en);
 export const T = s => (lang === 'zh' ? ZH[s] ?? s : s);
 
 export const ZH = {
+  'built-in algorithm run in this browser': '在這個瀏覽器中執行的內建演算法',
+  'submitted lists, declared tuned on valid only': '提交的清單，聲明只在驗證集上調參',
+  'submitted lists, tuning not declared': '提交的清單，未聲明調參方式',
   // sidebar and top bar
   'Recommender evaluation platform': '推薦系統評測平台', 'Platform': '平台', 'Getting started': '新手指南', 'Overview': '總覽',
   'Benchmarks': '評測基準', 'Leaderboard': '排行榜', 'Metrics & protocol': '指標與協定', 'Workspace': '工作區', '1 · Data': '1 · 資料',
@@ -141,7 +144,11 @@ const MSG = [
   [/^EASE needs a (\d+)×\d+ inverse; offered only up to 5,000 items$/, (m, n) => `EASE 需要 ${n}×${n} 的反矩陣，只在 5,000 個品項以內提供`],
   [/^EASE: Gram matrix not positive definite$/, () => 'EASE：Gram 矩陣不是正定矩陣'],
   [/^pre-split files \(train\/valid\/test\.csv\)$/, () => '已切分好的檔案（train/valid/test.csv）'],
-  [/^(.*) · (\d+) unreadable lines skipped$/, (m, a, n) => `${a} · 略過 ${n} 行無法讀取的資料`],
+  [/^(.*) · (\d+) unreadable lines skipped$/, (m, a, n) => `${trMsg(a)} · 略過 ${n} 行無法讀取的資料`],
+  [/^(.*) · CSV with columns (.*)$/, (m, f, c) => `${f} · CSV，欄位 ${c}`],
+  [/^(.*) · MovieLens-1M ratings\.dat .*$/, (m, f) => `${f} · MovieLens-1M ratings.dat`],
+  [/^(.*) · MovieLens-100K u\.data .*$/, (m, f) => `${f} · MovieLens-100K u.data`],
+  [/^(.*) · MovieLens ratings\.csv .*$/, (m, f) => `${f} · MovieLens ratings.csv`],
 ];
 export const trMsg = s => { if (lang !== 'zh') return s; for (const [re, f] of MSG) { const m = String(s).match(re); if (m) return f(...m); } return s; };
 

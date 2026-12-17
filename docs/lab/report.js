@@ -38,7 +38,7 @@ export function assess(A, refs, track, test = 't', tr = en => en, T = s => s) {
   const cands = refs.filter(r => r.kind === 'base' && r.id !== A.id && r.algo !== 'random');
   if (!cands.length) return { baseline: null, items };
   const B = cands.reduce((x, y) => (y.agg['NDCG@20'] > x.agg['NDCG@20'] ? y : x));
-  const P = refs.find(r => r.algo === 'mostpop');
+  const P = refs.find(r => r.algo === 'mostpop' && r.kind === 'base');
   // 1. accuracy against the strongest reference baseline
   const acc = compareMany(A, [B], ['NDCG@20', 'Recall@20', 'MRR@20'], test);
   const sigUp = acc.filter(r => r.pAdj < ALPHA && r.diff > 0), sigDown = acc.filter(r => r.pAdj < ALPHA && r.diff < 0);
@@ -58,12 +58,16 @@ export function assess(A, refs, track, test = 't', tr = en => en, T = s => s) {
   const tailTxt = tr(`APLT@20 ${aplt.a.toFixed(3)} vs ${aplt.b.toFixed(3)} for ${B.name} (${fmtP(aplt.pAdj)}); ARP@20 ${arp.a.toFixed(0)} vs ${arp.b.toFixed(0)} (${fmtP(arp.pAdj)})`,
     `APLT@20 ${aplt.a.toFixed(3)}，${B.name} 為 ${aplt.b.toFixed(3)}（${fmtP(aplt.pAdj)}）；ARP@20 ${arp.a.toFixed(0)} vs ${arp.b.toFixed(0)}（${fmtP(arp.pAdj)}）`) +
     (truth != null ? tr(`; for reference, ${(100 * truth).toFixed(1)}% of what users actually interacted with in the test period is long tail`, `；作為參考，使用者在測試期間實際互動的品項中有 ${(100 * truth).toFixed(1)}% 是長尾`) : '');
-  if (aplt.pAdj < ALPHA && aplt.diff > 0 && arp.diff < 0) add('strength', tr('Less popularity bias: recommends more long-tail items', '熱門度偏差較小：推薦較多長尾品項'), tailTxt);
-  else if (aplt.pAdj < ALPHA && aplt.diff < 0) add('weakness', tr('More popularity bias: recommends fewer long-tail items', '熱門度偏差較大：推薦較少長尾品項'), tailTxt);
-  else add('note', tr('Popularity bias similar to the strongest baseline', '熱門度偏差和最強基準方法相近'), tailTxt);
-  if (truth != null && A.agg['APLT@20'] < 0.25 * truth) add('weakness', tr('Long tail almost absent from the lists', '清單中幾乎沒有長尾品項'),
-    tr(`only ${(100 * A.agg['APLT@20']).toFixed(1)}% of recommended slots are long-tail items, against ${(100 * truth).toFixed(1)}% of users' actual test interactions`,
-      `推薦位置中只有 ${(100 * A.agg['APLT@20']).toFixed(1)}% 是長尾品項，而使用者實際測試互動中有 ${(100 * truth).toFixed(1)}% 是長尾`));
+  const absent = truth != null && A.agg['APLT@20'] < 0.25 * truth, sigAplt = aplt.pAdj < ALPHA;
+  const absentTxt = absent ? tr(`only ${(100 * A.agg['APLT@20']).toFixed(1)}% of recommended slots are long-tail items, against ${(100 * truth).toFixed(1)}% of users' actual test interactions`,
+    `推薦位置中只有 ${(100 * A.agg['APLT@20']).toFixed(1)}% 是長尾品項，而使用者實際測試互動中有 ${(100 * truth).toFixed(1)}% 是長尾`) : '';
+  if (sigAplt && aplt.diff > 0 && arp.diff < 0) add('strength', tr('Less popularity bias: recommends more long-tail items', '熱門度偏差較小：推薦較多長尾品項'), tailTxt);
+  else if (sigAplt && aplt.diff > 0) add('note', tr('More long-tail items, but average popularity is not lower', '長尾品項較多，但平均熱門度沒有降低'), tailTxt);
+  else if (sigAplt && aplt.diff < 0) add('weakness', tr('More popularity bias: recommends fewer long-tail items', '熱門度偏差較大：推薦較少長尾品項'), tailTxt);
+  else if (absent) {   // one statement, not "similar" plus "absent", when neither list has long-tail items
+    add('weakness', tr(`Long tail almost absent from the lists, as for ${B.name}`, `清單中幾乎沒有長尾品項（${B.name} 也一樣）`), absentTxt + sep + tailTxt);
+  } else add('note', tr('Popularity bias similar to the strongest baseline', '熱門度偏差和最強基準方法相近'), tailTxt);
+  if (absent && sigAplt) add('weakness', tr('Long tail almost absent from the lists', '清單中幾乎沒有長尾品項'), absentTxt);
   if (nov.pAdj < ALPHA) add(nov.diff > 0 ? 'strength' : 'weakness', nov.diff > 0 ? tr('Higher novelty (less obvious items)', '新穎度較高（推薦較不顯而易見的品項）') : tr('Lower novelty (more obvious items)', '新穎度較低（推薦較顯而易見的品項）'),
     tr(`Novelty@20 ${nov.a.toFixed(3)} vs ${nov.b.toFixed(3)} bits (${fmtP(nov.pAdj)})`, `Novelty@20 ${nov.a.toFixed(3)} vs ${nov.b.toFixed(3)} bits（${fmtP(nov.pAdj)}）`));
   // 4. aggregate diversity (list-level: no per-user test)
@@ -94,7 +98,8 @@ export function assess(A, refs, track, test = 't', tr = en => en, T = s => s) {
     const g1 = gap(st.slice(0, h)), g2 = gap(st.slice(h));
     const txt = tr(`NDCG@20 relative to ${B.name}: ${pct(g1)} in the first half of the test period (${st[0].s.start} – ${st[h - 1].s.end}), ${pct(g2)} in the second half (${st[h].s.start} – ${st[st.length - 1].s.end}); descriptive, per time step`,
       `相對於 ${B.name} 的 NDCG@20：測試期前半（${st[0].s.start} – ${st[h - 1].s.end}）為 ${pct(g1)}，後半（${st[h].s.start} – ${st[st.length - 1].s.end}）為 ${pct(g2)}；描述性比較，逐時間步計算`);
-    if (g2 < g1 - 0.05) add('weakness', tr('Advantage erodes over the test period', '優勢在測試期間逐漸流失'), txt);
+    if (g2 < g1 - 0.05) add('weakness', g1 > 0 ? tr('Advantage erodes over the test period', '優勢在測試期間逐漸流失')
+      : tr('Falls further behind later in the test period', '在測試期後段落後得更多'), txt);   // only call it an advantage when there was one
     else if (g2 > g1 + 0.05) add('strength', tr('Holds up better later in the test period', '在測試期後段表現更好'), txt);
     else add('note', tr('Stable relative accuracy over the test period', '測試期間相對準確度穩定'), txt);
   }

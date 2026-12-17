@@ -49,10 +49,17 @@ async function loadTrack(id) {
 }
 function customTrack() {
   const d = S.data;
-  return { id: 'custom:' + d.fingerprint, dataset: tr('Your loaded data', '你載入的資料'), protocol: d.protocol, custom: true, stats: d.stats, evalUsers: d.evalUsers,
+  return { id: 'custom:' + d.fingerprint, get dataset() { return tr('Your loaded data', '你載入的資料'); }, protocol: d.protocol, custom: true, stats: d.stats, evalUsers: d.evalUsers,
     groups: d.groups, steps: d.steps, truthTailShare: d.truthTailShare, profile: d.profile, runs: [], source: d.source };
 }
 const trackKey = () => S.track?.id;
+const dataTrack = () => S.data ? (S.data.matched || 'custom:' + S.data.fingerprint) : null;   // runs always belong to the loaded data's track
+const offTrack = () => !!S.data && trackKey() !== dataTrack();
+const trackName = id => id?.startsWith('custom:') ? tr('Your loaded data', '你載入的資料') : T(S.index.find(t => t.id === id)?.dataset || id || '');
+const offTrackHTML = () => `<div class="callout"><b>${tr('The loaded data belongs to another track.', '載入的資料屬於另一個評測軌。')}</b> ${tr(`Your data is <b>${esc(trackName(dataTrack()))}</b>, but <b>${esc(trackName(trackKey()))}</b> is selected. Runs, submissions and the Inspector work on the data's own track.`, `你的資料屬於 <b>${esc(trackName(dataTrack()))}</b>，但目前選的是 <b>${esc(trackName(trackKey()))}</b>。執行、提交與逐使用者檢視都要在資料所屬的評測軌上進行。`)} <button class="primary" data-track="${dataTrack()}">${tr(`Switch to ${esc(trackName(dataTrack()))}`, `切換到 ${esc(trackName(dataTrack()))}`)}</button></div>`;
+const nameLocal = r => { if (r.local) r.name = r.name.replace(/( \(yours\)|（你的）)$/, '') + tr(' (yours)', '（你的）'); return r; };
+const loadMy = async () => { S.my = (await allRuns()).map(nameLocal); };
+const PL = p => p === 'time' ? 'A' : p === 'random' ? 'B' : tr('pre-split', '已切分');
 const runsHere = (withCase = true) => [...(S.track?.runs || []).filter(r => withCase || r.kind !== 'case'), ...S.my.filter(r => r.track === trackKey())];
 const findRun = id => runsHere().find(r => r.id === id);
 async function setTrack(id) {
@@ -62,7 +69,7 @@ async function setTrack(id) {
   render();
 }
 function fillTrackSelect() {
-  const opts = S.index.map(t => `<option value="${t.id}">${esc(T(t.dataset))} · ${t.protocol === 'time' ? 'A' : 'B'}${t.internal ? tr(' (internal)', '（內部）') : ''}</option>`);
+  const opts = S.index.map(t => `<option value="${t.id}">${esc(T(t.dataset))} · ${PL(t.protocol)}${t.internal ? tr(' (internal)', '（內部）') : ''}</option>`);
   if (S.data && !S.data.matched) opts.push(`<option value="custom:${S.data.fingerprint}">${tr('Your loaded data', '你載入的資料')}</option>`);
   $('#track').innerHTML = opts.join('');
   if (S.trackId) $('#track').value = S.trackId;
@@ -187,7 +194,7 @@ function scatterPts(runs, K, { self = null } = {}) {
   const out = runs.filter(r => r.agg[`APLT@${K}`] != null && (r.algo !== 'random' || r.id === self));
   const left = runs.filter(r => r.algo === 'random' && r.id !== self);
   const pts = out.map(r => ({ id: r.id, x: r.agg[`APLT@${K}`], y: r.agg[`NDCG@${K}`], label: r.name, color: r.id === self ? C.s1 : (self && kindColor(r) === C.s1 ? C.grey : kindColor(r)),
-    r: r.id === self ? 8 : 5.5, ring: r.id === self || (!self && (r.local || r.kind === 'upload')), tip: `${r.name} (${KIND[r.kind] || r.kind})\nNDCG@${K} ${fmt('N', r.agg[`NDCG@${K}`])} · APLT@${K} ${fmt('A', r.agg[`APLT@${K}`])}` }));
+    r: r.id === self ? 8 : 5.5, ring: r.id === self || (!self && (r.local || r.kind === 'upload')), tip: `${r.name} (${KIND[r.kind] || esc(r.kind)})\nNDCG@${K} ${fmt('N', r.agg[`NDCG@${K}`])} · APLT@${K} ${fmt('A', r.agg[`APLT@${K}`])}` }));
   const front = pareto(pts, true);
   for (const p of pts) p.showLabel = p.id === self || front.has(p.id);
   const names = left.map(r => `${r.name} (NDCG@${K} ${fmt('N', r.agg[`NDCG@${K}`])}, APLT@${K} ${fmt('A', r.agg[`APLT@${K}`])})`).join(', ');
@@ -212,14 +219,14 @@ function renderOverview() {
   const base = t.runs.filter(r => r.kind === 'base').sort((a, b) => b.agg['NDCG@20'] - a.agg['NDCG@20']);
   const nAlgo = Object.keys(ALGOS).length + Object.keys(RERANKERS).length, st = t.stats || {};
   $('#ovtiles').innerHTML = [
-    [tr('Tracks', '評測軌'), S.index.length, S.index.map(x => x.dataset.split(' ')[0] + (x.protocol === 'time' ? ' A' : ' B')).join(' · ')],
+    [tr('Tracks', '評測軌'), S.index.length, S.index.map(x => x.dataset.split(' ')[0] + ' ' + PL(x.protocol)).join(' · ')],
     [tr('Standard metrics', '標準指標'), Object.keys(METRICS).length, tr('at K = 10, 20, 50, each with its source', 'K = 10、20、50，每個都附出處')],
     [tr('Built-in baselines', '內建基準方法'), nAlgo, tr('tuned on valid; run them in your browser', '已在驗證集上調參，可在瀏覽器中執行')],
-    [tr('Reference runs', '參考結果'), t.runs?.length ?? 0, `${tr('on ', '')}${t.dataset} · ${t.protocol === 'time' ? 'A' : 'B'}`],
+    [tr('Reference runs', '參考結果'), t.runs?.length ?? 0, `${tr('on ', '')}${T(t.dataset)} · ${PL(t.protocol)}`],
     [tr('Test users', '測試使用者'), (t.evalUsers ?? 0).toLocaleString(), tr(`full ranking over ${(st.items ?? 0).toLocaleString()} items`, `對全部 ${(st.items ?? 0).toLocaleString()} 個品項排序`)],
   ].map(([k, v, s]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${esc(s)}</div></div>`).join('');
-  $('#ovsub').textContent = tr(`NDCG@20 on ${t.dataset} (${t.protocol === 'time' ? 'protocol A' : 'protocol B'}), mean over ${(t.evalUsers ?? 0).toLocaleString()} test users with 95% bootstrap interval.`,
-    `${t.dataset}（協定 ${t.protocol === 'time' ? 'A' : 'B'}）上的 NDCG@20：${(t.evalUsers ?? 0).toLocaleString()} 位測試使用者的平均，附 95% bootstrap 信賴區間。`);
+  $('#ovsub').textContent = tr(`NDCG@20 on ${T(t.dataset)} (protocol ${PL(t.protocol)}), mean over ${(t.evalUsers ?? 0).toLocaleString()} test users with 95% bootstrap interval.`,
+    `${T(t.dataset)}（協定 ${PL(t.protocol)}）上的 NDCG@20：${(t.evalUsers ?? 0).toLocaleString()} 位測試使用者的平均，附 95% bootstrap 信賴區間。`);
   $('#ovbars').innerHTML = base.length ? hbars(base.map((r, k) => { const c = ciOf(r, 'NDCG@20');
     return { label: r.name, v: r.agg['NDCG@20'], lo: c?.[0], hi: c?.[1], color: k === 0 ? C.s1 : C.grey, bold: k === 0, tip: `${r.name}\nNDCG@20 ${fmt('N', r.agg['NDCG@20'])}${c ? `\n${CI()} ${fmt('N', c[0])} – ${fmt('N', c[1])}` : ''}` }; }), { labelW: 110, w: 560 }) : '';
   const dr = t.profile?.drift || [], last = dr.find(d => d.window === 'test');
@@ -284,21 +291,23 @@ function renderLeaderboard() {
   const K = $('#lbk').value, cols = COLS[$('#lbcols').value].map(m => `${m}@${K}`), showCase = $('#lbcase').checked;
   const runs = runsHere().filter(r => showCase || r.kind !== 'case');
   const sm = S.sort.key.split('@')[0], key = cols.includes(`${sm}@${K}`) ? `${sm}@${K}` : `NDCG@${K}`;   // changing K keeps the metric
-  runs.sort((a, b) => ((b.agg[key] ?? -Infinity) - (a.agg[key] ?? -Infinity)) * (METRICS[key.split('@')[0]].higher ? 1 : -1) * (S.sort.dir === -1 ? 1 : -1));
+  if (key !== S.sort.key) S.sort = { key, dir: key.startsWith(sm + '@') ? S.sort.dir : -1 };
+  const sgn = (METRICS[key.split('@')[0]].higher ? 1 : -1) * (S.sort.dir === -1 ? 1 : -1);
+  runs.sort((a, b) => { const x = a.agg[key], y = b.agg[key]; return x == null ? (y == null ? 0 : 1) : y == null ? -1 : (y - x) * sgn; });   // runs without this metric always last
   $('#lblead').innerHTML = t.custom ? tr('Your loaded data: only your own runs are listed.', '你載入的資料：只列出你自己的執行。') :
-    tr(`${esc(t.dataset)} · ${PROTO[t.protocol]} · ${t.evalUsers.toLocaleString()} test users · full ranking over ${t.stats.items.toLocaleString()} items. Baselines tuned on valid (${esc(t.selection)}).`,
-      `${esc(t.dataset)} · ${PROTO[t.protocol]} · ${t.evalUsers.toLocaleString()} 位測試使用者 · 對全部 ${t.stats.items.toLocaleString()} 個品項排序。基準方法在驗證集上調參（${esc(T(t.selection))}）。`);
+    tr(`${esc(T(t.dataset))} · ${PROTO[t.protocol]} · ${t.evalUsers.toLocaleString()} test users · full ranking over ${t.stats.items.toLocaleString()} items. Baselines tuned on valid (${esc(t.selection)}).`,
+      `${esc(T(t.dataset))} · ${PROTO[t.protocol]} · ${t.evalUsers.toLocaleString()} 位測試使用者 · 對全部 ${t.stats.items.toLocaleString()} 個品項排序。基準方法在驗證集上調參（${esc(T(t.selection))}）。`);
   const head = `<tr><th>#</th><th>${tr('Method', '方法')}</th><th>${tr('type', '類型')}</th>${cols.map(c => `<th class="sortable ${c === key ? 'sorted' : ''}" data-sort="${c}" title="${esc(mdef(c.split('@')[0]))}">${c}${METRICS[c.split('@')[0]].higher ? ' ↓' : ' ↑'}</th>`).join('')}<th>${tr('train time', '訓練時間')}</th></tr>`;
   const body = runs.map((r, k) => {
     const ciTxt = r.perUser[key] ? (() => { const [lo, hi] = ci(r.perUser[key]); return `<small> ±${((hi - lo) / 2).toFixed(4)}</small>`; })() : '';
     return `<tr class="${r.kind}"><td>${k + 1}</td><td title="${esc(T(r.source || ''))}">${esc(r.name)}${r.params && r.kind !== 'case' ? `<div class="sub">${esc(Object.entries(r.params).filter(([p]) => p !== 'seed').map(([p, v]) => `${p}=${v}`).join(', '))}</div>` : ''}</td>
-      <td><span class="kind ${r.kind}">${KIND[r.kind] || r.kind}</span></td>${cols.map(c => `<td>${fmt(c, r.agg[c])}${c === key ? ciTxt : ''}</td>`).join('')}<td>${r.fitSec != null ? r.fitSec.toFixed(1) + ' s' : '—'}</td></tr>`;
+      <td><span class="kind ${r.kind}">${KIND[r.kind] || esc(r.kind)}</span></td>${cols.map(c => `<td>${fmt(c, r.agg[c])}${c === key ? ciTxt : ''}</td>`).join('')}<td>${r.fitSec != null ? r.fitSec.toFixed(1) + ' s' : '—'}</td></tr>`;
   }).join('');
   $('#lbtable').innerHTML = `<table class="t lb">${head}${body}</table>`;
   const m = key.split('@')[0], hi = METRICS[m].higher;
   $('#lbcharttitle').textContent = tr(`${key} · ${hi ? 'higher' : 'lower'} is better`, `${key} · ${hi ? '越高越好' : '越低越好'}`);
   $('#lbchart').innerHTML = legendHTML([...LEG(), [tr('yours', '你的'), C.s1]]) + hbars(runs.filter(r => r.agg[key] != null).map(r => { const c = ciOf(r, key);
-    return { label: r.name, v: r.agg[key], lo: c?.[0], hi: c?.[1], color: kindColor(r), tip: `${r.name} (${KIND[r.kind] || r.kind})\n${key} ${fmt(m, r.agg[key])}${c ? `\n${CI()} ${fmt(m, c[0])} – ${fmt(m, c[1])}` : ''}` }; }),
+    return { label: r.name, v: r.agg[key], lo: c?.[0], hi: c?.[1], color: kindColor(r), tip: `${r.name} (${KIND[r.kind] || esc(r.kind)})\n${key} ${fmt(m, r.agg[key])}${c ? `\n${CI()} ${fmt(m, c[0])} – ${fmt(m, c[1])}` : ''}` }; }),
     { w: 760, rowH: 22, labelW: 230, fmt: v => fmt(m, v) });
   const sc = scatterPts(runs, K);
   $('#lbscatter').innerHTML = sc.pts.length ? chart({ points: sc.pts, front: sc.front, xLabel: `APLT@${K} →`, yLabel: `NDCG@${K}`, w: 520, h: 400, R: 130, xFmt: v => v.toFixed(2), yFmt: v => v.toFixed(3) }) + `<p class="foot">${tr('Labelled: Pareto front. ', '有標名稱的是 Pareto 前緣上的執行。')}${esc(sc.note)}</p>` : '';
@@ -334,11 +343,11 @@ async function loadData(fileList) {
     d.ms = performance.now() - t0;
     const m = S.index.find(t => t.fingerprint === d.fingerprint && (t.protocol === d.protocol || d.protocol === 'presplit'));
     d.matched = m?.id || null;
-    S.data = d; S.session.clear(); S.inRow = 0;
+    S.data = d; S.session.clear(); S.inRow = 0; S.inSel = null; S.inOrder = null; S.outA = S.outS = null;
     fillTrackSelect();
     await setTrack(d.matched || 'custom:' + d.fingerprint);
     renderData();
-    toast(d.matched ? tr(`Matches the reference track ${m.dataset} (${m.protocol === 'time' ? 'A' : 'B'})`, `與參考評測軌 ${m.dataset}（${m.protocol === 'time' ? 'A' : 'B'}）相符`) : tr('Loaded as your own data (no reference track matches)', '已載入為你自己的資料（沒有相符的參考評測軌）'));
+    toast(d.matched ? tr(`Matches the reference track ${m.dataset} (${PL(m.protocol)})`, `與參考評測軌 ${m.dataset}（${PL(m.protocol)}）相符`) : tr('Loaded as your own data (no reference track matches)', '已載入為你自己的資料（沒有相符的參考評測軌）'));
   } catch (e) { $('#datainfo').innerHTML = `<p class="err">${esc(trMsg(e.message))}</p>`; }
 }
 function renderData() {
@@ -348,7 +357,7 @@ function renderData() {
   $('#datainfo').innerHTML = `
     <div class="panel"><p style="margin-top:0"><b>${esc(trMsg(d.source))}</b> · ${PROTO[d.protocol]} · ${tr(`read and split in ${(d.ms / 1000).toFixed(1)} s`, `讀取與切分耗時 ${(d.ms / 1000).toFixed(1)} 秒`)}</p>
     <p>${tr('Split checksum (SHA-256):', '切分檢查碼（SHA-256）：')} <code class="hash">${d.checksum}</code> ${cs}</p>
-    <p style="margin-bottom:0">${d.matched ? tr(`This split has the same sizes as the reference track <b>${esc(ref.dataset)} · ${ref.protocol === 'time' ? 'A' : 'B'}</b>, so your runs are compared user-by-user with its reference runs.`, `這個切分與參考評測軌 <b>${esc(ref.dataset)} · ${ref.protocol === 'time' ? 'A' : 'B'}</b> 大小相同，你的執行會和它的參考結果逐使用者比較。`) : tr('No reference track has these sizes: your runs are compared with the built-in baselines you run on this data.', '沒有大小相同的參考評測軌：你的執行只會和你在這份資料上執行的內建基準方法比較。')}
+    <p style="margin-bottom:0">${d.matched ? tr(`This split has the same sizes as the reference track <b>${esc(ref.dataset)} · ${PL(ref.protocol)}</b>, so your runs are compared user-by-user with its reference runs.`, `這個切分與參考評測軌 <b>${esc(ref.dataset)} · ${PL(ref.protocol)}</b> 大小相同，你的執行會和它的參考結果逐使用者比較。`) : tr('No reference track has these sizes: your runs are compared with the built-in baselines you run on this data.', '沒有大小相同的參考評測軌：你的執行只會和你在這份資料上執行的內建基準方法比較。')}
     ${d.hasNames ? tr(' Item titles found and shown in the Inspector.', '已找到品項名稱，會顯示在逐使用者檢視中。') : ''}</p></div>
     ${profileCards(d.stats, d, d.profile)}`;
   renderRunNeeds();
@@ -356,14 +365,16 @@ function renderData() {
 
 // ------------------------------------------------------------------------------------------------ workspace: run / submit
 function renderRunNeeds() {
+  if (offTrack()) { $('#runneeds').innerHTML = offTrackHTML(); $('#a_go').disabled = $('#s_go').disabled = true; return; }
   const ok = !!S.data;
-  $('#runneeds').innerHTML = ok ? tr(`Data: <b>${esc(trMsg(S.data.source))}</b> · ${S.data.evalUsers.toLocaleString()} test users${S.data.matched ? ` · track ${esc(S.track.dataset)}` : ''}.`, `資料：<b>${esc(trMsg(S.data.source))}</b> · ${S.data.evalUsers.toLocaleString()} 位測試使用者${S.data.matched ? ` · 評測軌 ${esc(S.track.dataset)}` : ''}。`) :
+  $('#runneeds').innerHTML = ok ? tr(`Data: <b>${esc(trMsg(S.data.source))}</b> · ${S.data.evalUsers.toLocaleString()} test users${S.data.matched ? ` · track ${esc(T(S.track.dataset))}` : ''}.`, `資料：<b>${esc(trMsg(S.data.source))}</b> · ${S.data.evalUsers.toLocaleString()} 位測試使用者${S.data.matched ? ` · 評測軌 ${esc(T(S.track.dataset))}` : ''}。`) :
     `<div class="callout"><b>${tr('Load a dataset first.', '請先載入資料集。')}</b> ${tr('Scoring needs the split to check ids and mask training items.', '評分需要切分資料來檢查 id 並排除訓練品項。')} <button class="primary" data-go="back:data">${tr('Go to 1 · Data', '前往 1 · 資料')}</button> <a href="#" data-guide="g-data">${tr('where to get the file', '到哪裡取得檔案')}</a></div>`;
-  $('#a_go').disabled = !ok; $('#s_go').disabled = !ok || !S.subText;
+  $('#a_go').disabled = !ok || S.busy; $('#s_go').disabled = !ok || !S.subText || S.busy;
 }
 function renderAlgoForm() {
-  const id = $('#a_algo').value, A = ALGOS[id], ref = S.track?.runs?.find(r => r.id === id);
-  const vals = { ...defaults(A.params), ...(ref?.params || {}) };
+  const id = $('#a_algo').value, A = ALGOS[id], ref = S.track?.runs?.find(r => r.id === id), key = `${id}|${trackKey()}`;
+  const typed = key === S.formKey ? Object.fromEntries($$('#a_params [data-p]').map(i => [i.dataset.p, i.value])) : {};   // keep what the user typed across re-renders
+  const vals = { ...defaults(A.params), ...(ref?.params || {}), ...typed }; S.formKey = key;
   $('#a_params').innerHTML = A.params.map(p => `<label>${p.key} <input data-p="${p.key}" type="number" step="any" value="${vals[p.key]}"></label>`).join('') +
     (ref ? `<div class="hint">${tr('prefilled with the values tuned on valid for this track', '已預填這個評測軌在驗證集上調好的值')}</div>` : '');
   const c = cardFor(id, A.card);
@@ -378,41 +389,43 @@ async function runBuiltin() {
   const rr = $('#a_rr').value, lam = Number($('#a_lam').value);
   const spec = { algo, params, rerank: rr ? { id: rr, params: { lambda: lam } } : null };
   const runId = `local:${algo}${rr ? '+' + rr + '@' + lam : ''}:${Date.now().toString(36)}`;
-  $('#a_go').disabled = true; $('#a_out').innerHTML = `<div class="progress"><div></div></div><p class="note" id="a_phase">${tr('starting…', '啟動中…')}</p>`;
+  S.busy = true; S.outA = null; $('#a_go').disabled = $('#s_go').disabled = true; $('#a_out').innerHTML = `<div class="progress"><div></div></div><p class="note" id="a_phase">${tr('starting…', '啟動中…')}</p>`;
   try {
-    const r = await call({ type: 'run', spec, runId }, p => { $('#a_phase').textContent = `${PHASE(p.phase)} ${(100 * p.f).toFixed(0)}%`; $('#a_out .progress div').style.width = `${(p.phase === 'fit' ? 70 : 70 + 30) * p.f}%`; });
+    const r = await call({ type: 'run', spec, runId }, p => { const ph = $('#a_phase'), bar = $('#a_out .progress div'); if (!ph || !bar) return; ph.textContent = `${PHASE(p.phase)} ${(100 * p.f).toFixed(0)}%`; bar.style.width = `${p.phase === 'fit' ? 70 * p.f : 70 + 30 * p.f}%`; });
     const run = { id: runId, name: `${A.name}${rr ? ` + ${RERANKERS[rr].name} λ=${lam}` : ''}${tr(' (yours)', '（你的）')}`, kind: rr ? 'rerank' : 'base', local: true, algo, params, rerank: spec.rerank,
-      track: trackKey(), created: new Date().toISOString(), source: tr('built-in algorithm run in this browser', '在這個瀏覽器中執行的內建演算法'), ...r };
-    await addRun(run); S.session.add(runId);
-    $('#a_out').innerHTML = `<p class="pos">${tr('Done:', '完成：')} NDCG@20 ${fmt('N', r.agg['NDCG@20'])} · APLT@20 ${fmt('A', r.agg['APLT@20'])} · ${tr('training', '訓練')} ${r.fitSec.toFixed(1)} s · ${r.msPerUser.toFixed(2)} ms/${tr('user', '使用者')}</p><button data-report="${runId}">${tr('Open report →', '開啟報表 →')}</button>`;
-  } catch (e) { $('#a_out').innerHTML = `<p class="err">${esc(trMsg(e.message))}</p>`; }
-  $('#a_go').disabled = false;
+      track: dataTrack(), created: new Date().toISOString(), source: 'built-in algorithm run in this browser', ...r };
+    await addRun(run); S.session.add(runId); S.inSel?.add(runId);
+    S.outA = () => `<p class="pos">${tr('Done:', '完成：')} NDCG@20 ${fmt('N', r.agg['NDCG@20'])} · APLT@20 ${fmt('A', r.agg['APLT@20'])} · ${tr('training', '訓練')} ${r.fitSec.toFixed(1)} s · ${r.msPerUser.toFixed(2)} ms/${tr('user', '使用者')}</p><button data-report="${runId}">${tr('Open report →', '開啟報表 →')}</button>`;
+    $('#a_out').innerHTML = S.outA();
+  } catch (e) { S.outA = () => `<p class="err">${esc(trMsg(e.message))}</p>`; $('#a_out').innerHTML = S.outA(); }
+  S.busy = false; renderRunNeeds();
 }
 async function submitLists() {
   const name = $('#s_name').value.trim() || tr('My method', '我的方法'), runId = `upload:${Date.now().toString(36)}`;
-  $('#s_go').disabled = true; $('#s_out').innerHTML = `<p class="note">${tr('Checking and scoring…', '檢查與評分中…')}</p>`;
+  S.busy = true; S.outS = null; $('#a_go').disabled = $('#s_go').disabled = true; $('#s_out').innerHTML = `<p class="note">${tr('Checking and scoring…', '檢查與評分中…')}</p>`;
   try {
     const r = await call({ type: 'submit', text: S.subText, runId });
-    if (r.errors) { $('#s_out').innerHTML = `<p class="err">${tr('The file was not scored:', '檔案沒有被評分：')}</p><ul class="errs">${r.errors.map(e => `<li>${esc(trMsg(e))}</li>`).join('')}</ul>`; return; }
+    if (r.errors) { S.outS = () => `<p class="err">${tr('The file was not scored:', '檔案沒有被評分：')}</p><ul class="errs">${r.errors.map(e => `<li>${esc(trMsg(e))}</li>`).join('')}</ul>`; $('#s_out').innerHTML = S.outS(); return; }
     const t = Number($('#s_time').value);
-    const run = { id: runId, name, kind: 'upload', track: trackKey(), created: new Date().toISOString(), url: $('#s_url').value.trim(), desc: $('#s_desc').value.trim(),
+    const run = { id: runId, name, kind: 'upload', track: dataTrack(), created: new Date().toISOString(), url: $('#s_url').value.trim(), desc: $('#s_desc').value.trim(),
       paramsText: $('#s_params').value.trim(), tunedOnValid: $('#s_valid').checked, fitSec: t > 0 ? t : null, declaredCost: true,
-      source: $('#s_valid').checked ? tr('submitted lists, declared tuned on valid only', '提交的清單，聲明只在驗證集上調參') : tr('submitted lists, tuning not declared', '提交的清單，未聲明調參方式'), ...r };
-    await addRun(run); S.session.add(runId);
-    $('#s_out').innerHTML = `${r.warnings.map(w => `<p class="note">${esc(trMsg(w))}</p>`).join('')}<p class="pos">${tr('Scored:', '評分完成：')} NDCG@20 ${fmt('N', r.agg['NDCG@20'])} · Recall@20 ${fmt('R', r.agg['Recall@20'])} · APLT@20 ${fmt('A', r.agg['APLT@20'])}</p><button data-report="${runId}">${tr('Open report →', '開啟報表 →')}</button>`;
-  } catch (e) { $('#s_out').innerHTML = `<p class="err">${esc(trMsg(e.message))}</p>`; }
-  finally { $('#s_go').disabled = false; }
+      source: $('#s_valid').checked ? 'submitted lists, declared tuned on valid only' : 'submitted lists, tuning not declared', ...r };
+    await addRun(run); S.session.add(runId); S.inSel?.add(runId);
+    S.outS = () => `${r.warnings.map(w => `<p class="note">${esc(trMsg(w))}</p>`).join('')}<p class="pos">${tr('Scored:', '評分完成：')} NDCG@20 ${fmt('N', r.agg['NDCG@20'])} · Recall@20 ${fmt('R', r.agg['Recall@20'])} · APLT@20 ${fmt('A', r.agg['APLT@20'])}</p><button data-report="${runId}">${tr('Open report →', '開啟報表 →')}</button>`;
+    $('#s_out').innerHTML = S.outS();
+  } catch (e) { S.outS = () => `<p class="err">${esc(trMsg(e.message))}</p>`; $('#s_out').innerHTML = S.outS(); }
+  finally { S.busy = false; renderRunNeeds(); }
 }
-async function addRun(run) { await saveRun(run); S.my = await allRuns(); }
+async function addRun(run) { await saveRun(run); await loadMy(); }
 
 // ------------------------------------------------------------------------------------------------ workspace: runs
 function renderRuns() {
   const runs = runsHere();
   $('#r_hint').textContent = tr(`${S.my.filter(r => r.track === trackKey()).length} of your runs on this track · ${S.my.length} in total`, `本評測軌上有 ${S.my.filter(r => r.track === trackKey()).length} 個你的執行 · 共 ${S.my.length} 個`);
   $('#runchart').innerHTML = runs.length ? hbars([...runs].sort((a, b) => b.agg['NDCG@20'] - a.agg['NDCG@20']).map(r => { const c = ciOf(r, 'NDCG@20');
-    return { label: r.name, v: r.agg['NDCG@20'], lo: c?.[0], hi: c?.[1], color: kindColor(r), bold: !!r.created, tip: `${r.name} (${KIND[r.kind] || r.kind})\nNDCG@20 ${fmt('N', r.agg['NDCG@20'])}` }; }), { w: 1000, rowH: 22, labelW: 260 }) : `<p class="note">${tr('No runs yet.', '還沒有任何執行。')}</p>`;
+    return { label: r.name, v: r.agg['NDCG@20'], lo: c?.[0], hi: c?.[1], color: kindColor(r), bold: !!r.created, tip: `${r.name} (${KIND[r.kind] || esc(r.kind)})\nNDCG@20 ${fmt('N', r.agg['NDCG@20'])}` }; }), { w: 1000, rowH: 22, labelW: 260 }) : `<p class="note">${tr('No runs yet.', '還沒有任何執行。')}</p>`;
   $('#runtable').innerHTML = `<table class="t"><tr><th>${tr('Method', '方法')}</th><th>${tr('type', '類型')}</th><th>NDCG@20</th><th>Recall@20</th><th>APLT@20</th><th>Coverage@20</th><th>${tr('added', '新增日期')}</th><th></th></tr>${runs.map(r =>
-    `<tr class="${r.kind}"><td>${esc(r.name)}${r.url ? ` <a href="${esc(r.url)}" target="_blank" rel="noopener">↗</a>` : ''}</td><td><span class="kind ${r.kind}">${KIND[r.kind] || r.kind}</span></td><td>${fmt('N', r.agg['NDCG@20'])}</td><td>${fmt('R', r.agg['Recall@20'])}</td>
+    `<tr class="${r.kind}"><td>${esc(r.name)}${r.url ? ` <a href="${esc(r.url)}" target="_blank" rel="noopener">↗</a>` : ''}</td><td><span class="kind ${r.kind}">${KIND[r.kind] || esc(r.kind)}</span></td><td>${fmt('N', r.agg['NDCG@20'])}</td><td>${fmt('R', r.agg['Recall@20'])}</td>
      <td>${fmt('A', r.agg['APLT@20'])}</td><td>${fmt('C', r.agg['Coverage@20'])}</td><td>${r.created ? r.created.slice(0, 10) : tr('reference', '參考')}</td>
      <td><button data-report="${r.id}">${tr('report', '報表')}</button>${r.created ? ` <button data-del="${r.id}" title="${tr('delete from this browser', '從這個瀏覽器刪除')}">✕</button>` : ''}</td></tr>`).join('')}</table>`;
 }
@@ -420,11 +433,11 @@ function renderRuns() {
 // ------------------------------------------------------------------------------------------------ workspace: report
 function renderReport() {
   const runs = runsHere(), sel = $('#rp_run');
-  const cur = sel.value && runs.some(r => r.id === sel.value) ? sel.value : (S.my.filter(r => r.track === trackKey()).at(-1)?.id || runs[0]?.id);
-  sel.innerHTML = runs.map(r => `<option value="${r.id}">${esc(r.name)} · ${KIND[r.kind] || r.kind}</option>`).join('');
+  const cur = sel.value && runs.some(r => r.id === sel.value) ? sel.value : (S.my.filter(r => r.track === trackKey()).reduce((x, r) => (!x || r.created > x.created ? r : x), null)?.id || runs[0]?.id);
+  sel.innerHTML = runs.map(r => `<option value="${r.id}">${esc(r.name)} · ${KIND[r.kind] || esc(r.kind)}</option>`).join('');
   if (cur) sel.value = cur;
   const A = findRun(cur), t = S.track;
-  if (!A) { $('#rp_body').innerHTML = `<div class="callout"><b>${tr('No runs on this track yet.', '這個評測軌還沒有任何執行。')}</b> ${tr('Run a built-in baseline or upload your lists first.', '請先執行內建基準方法或上傳你的清單。')} <button class="primary" data-go="back:run">${tr('Go to 2 · Run / submit', '前往 2 · 執行／提交')}</button></div>`; return; }
+  if (!A) { S.lastReport = null; $('#rp_body').innerHTML = `<div class="callout"><b>${tr('No runs on this track yet.', '這個評測軌還沒有任何執行。')}</b> ${tr('Run a built-in baseline or upload your lists first.', '請先執行內建基準方法或上傳你的清單。')} <button class="primary" data-go="back:run">${tr('Go to 2 · Run / submit', '前往 2 · 執行／提交')}</button></div>`; return; }
   const test = $('#rp_test').value, refs = runsHere(false).filter(r => r.id !== A.id);
   const platform = (t.runs || []).filter(r => r.kind !== 'case' && r.id !== A.id);   // prefer the platform's tuned baselines
   const as = assess(A, platform.length ? platform : refs, t, test, tr, T), B = as.baseline;
@@ -445,7 +458,7 @@ function renderReport() {
     const r = cmp.find(x => x.against === o && x.metric === m); if (!r) return '<td>—</td>';
     const good = (METRICS[m.split('@')[0]].higher ? r.diff > 0 : r.diff < 0), sig = r.pAdj < ALPHA, bg = heat(r.rel, good, sig), dark = sig && Math.abs(r.rel) > 0.12;
     return `<td class="heat" style="background:${bg};color:${dark ? '#fff' : 'inherit'}" title="${fmtP(r.pAdj)} (Holm)">${pct(r.rel)}${sig ? ' *' : ''}</td>`; }).join('')}</tr>`).join('')}</table></div>
-    <p class="foot">${tr(`Relative difference of the mean (this run vs the row), ${test === 't' ? 'paired t-test' : 'Wilcoxon signed-rank'} over ${t.evalUsers.toLocaleString()} users, Holm correction over all ${cmp.length} comparisons. Hover a cell for the adjusted p-value.`, `平均值的相對差異（本執行 vs 該列），對 ${t.evalUsers.toLocaleString()} 位使用者做${test === 't' ? '成對 t 檢定' : ' Wilcoxon 符號等級檢定'}，並對全部 ${cmp.length} 個比較做 Holm 校正。滑鼠移到格子上可看校正後的 p 值。`)}</p>`;
+    <p class="foot">${tr(`Relative difference of the mean (this run vs the row), ${test === 't' ? 'paired t-test' : 'Wilcoxon signed-rank'} over ${t.evalUsers.toLocaleString()} users, Holm correction over all ${cmp.length} comparisons. Hover a cell for the adjusted p-value. Correcting over every comparison together is stricter than the strengths and weaknesses list (3 metrics against one baseline), so a difference can be significant there and faint here.`, `平均值的相對差異（本執行 vs 該列），對 ${t.evalUsers.toLocaleString()} 位使用者做${test === 't' ? '成對 t 檢定' : ' Wilcoxon 符號等級檢定'}，並對全部 ${cmp.length} 個比較做 Holm 校正。滑鼠移到格子上可看校正後的 p 值。一起校正全部比較比「實測優勢與弱點」（只對一個基準方法的 3 個指標校正）更嚴格，所以同一個差異可能在那裡算顯著、在本表顯示為淡色。`)}</p>`;
   // trade-off
   const { pts, front, note: scNote } = scatterPts(runsHere(true), 20, { self: A.id });
   const pair = [A, ...(B ? [B] : [])], pairColors = [C.s1, C.grey];
@@ -469,10 +482,10 @@ function renderReport() {
   const ex = bars(pair.filter(r => r.exposure).map((r, k) => ({ name: r.name, color: pairColors[k], vals: r.exposure })), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'], { yFmt: v => (100 * v).toFixed(0) + '%', h: 240, w: 560 });
   // temporal
   const steps = t.steps || [], tcol = [C.s1, C.grey, C.s3];
-  const tser = [A, ...(B ? [B] : []), ...refs.filter(r => r.algo === 'mostpop' && r !== B)].filter(r => r.temporal).map((r, k) => ({ name: r.name, color: tcol[k], dots: true,
+  const tser = [A, ...(B ? [B] : []), ...refs.filter(r => r.algo === 'mostpop' && r.kind === 'base' && r !== B).slice(0, 1)].filter(r => r.temporal).map((r, k) => ({ name: r.name, color: tcol[k], dots: true,
     pts: r.temporal.map((x, s) => [s + 1, x && steps[s]?.users >= 30 ? x.NDCG : null]) }));
   $('#rp_body').innerHTML = `
-    <div class="runhead"><h3>${esc(A.name)}</h3><span class="kind ${A.kind}">${KIND[A.kind] || A.kind}</span><span class="note">${esc(T(A.source || ''))}${A.paramsText ? ' · ' + esc(A.paramsText) : ''}${A.url ? ` · <a href="${esc(A.url)}" target="_blank" rel="noopener">${tr('link', '連結')}</a>` : ''}</span></div>
+    <div class="runhead"><h3>${esc(A.name)}</h3><span class="kind ${A.kind}">${KIND[A.kind] || esc(A.kind)}</span><span class="note">${esc(T(A.source || ''))}${A.paramsText ? ' · ' + esc(A.paramsText) : ''}${A.url ? ` · <a href="${esc(A.url)}" target="_blank" rel="noopener">${tr('link', '連結')}</a>` : ''}</span></div>
     <div class="tiles">${tiles}</div>
     <div class="grid2">
       <div class="card"><h3>${tr('Measured strengths and weaknesses', '實測優勢與弱點')}</h3>${B ? `<p class="sub">${tr(`Against the strongest reference baseline on NDCG@20, <b>${esc(B.name)}</b>, on the same ${t.evalUsers.toLocaleString()} test users. Each statement comes from a fixed rule applied to the numbers shown.`, `對照 NDCG@20 最強的參考基準方法 <b>${esc(B.name)}</b>，在相同的 ${t.evalUsers.toLocaleString()} 位測試使用者上比較。每條敘述都是對顯示的數字套用固定規則得出。`)}</p>` : `<p class="sub">${tr('Run at least one built-in baseline on this data to get comparisons.', '請至少在這份資料上執行一個內建基準方法，才能進行比較。')}</p>`}<ul class="sw">${sw}</ul></div>
@@ -493,7 +506,7 @@ function renderReport() {
     </div>`;
 }
 function exportReport(kind) {
-  const R = S.lastReport; if (!R) return;
+  const R = S.lastReport; if (!R) { toast(tr('Open a report first', '請先開啟一份報表')); return; }
   const { A, as, cmp, t } = R;
   let text, mime, ext;
   if (kind === 'md') {
@@ -507,25 +520,29 @@ function exportReport(kind) {
       `\n\n${tr('Generated by RecLab on', '由 RecLab 產生於')} ${new Date().toISOString().slice(0, 10)}.\n`;
     mime = 'text/markdown'; ext = 'md';
   } else {
-    text = 'run,track,metric,value\n' + Object.entries(A.agg).map(([m, v]) => `"${A.name}",${t.id},${m},${v}`).join('\n') + '\n';
+    text = 'run,track,metric,value\n' + Object.entries(A.agg).map(([m, v]) => `"${A.name.replace(/"/g, '""')}",${t.id},${m},${v}`).join('\n') + '\n';
     mime = 'text/csv'; ext = 'csv';
   }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime })); a.download = `reclab_${A.name.replace(/\W+/g, '_')}.${ext}`; a.click();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime })); a.download = `reclab_${A.name.replace(/[^\p{L}\p{N}]+/gu, '_')}.${ext}`; a.click();
 }
 
 // ------------------------------------------------------------------------------------------------ workspace: inspector
 async function renderInspector() {
+  if (offTrack()) { $('#in_runs').innerHTML = ''; $('#in_user').innerHTML = ''; $('#in_body').innerHTML = offTrackHTML(); return; }
   const ok = S.data && S.session.size;
   const runs = runsHere().filter(r => S.session.has(r.id));
   if (!ok) { $('#in_runs').innerHTML = ''; $('#in_user').innerHTML = ''; $('#in_body').innerHTML = `<div class="callout"><b>${tr('Nothing to inspect yet.', '還沒有可以檢視的內容。')}</b> ${tr('Load a dataset and make at least one run (built-in or submitted) in this session.', '請先載入資料集，並在這次工作階段中至少完成一次執行（內建或提交）。')} <button class="primary" data-go="back:${S.data ? 'run' : 'data'}">${S.data ? tr('Go to 2 · Run / submit', '前往 2 · 執行／提交') : tr('Go to 1 · Data', '前往 1 · 資料')}</button></div>`; return; }
-  const checked = new Set($$('#in_runs input:checked').map(i => i.value));
-  $('#in_runs').innerHTML = runs.map((r, k) => `<label><input type="checkbox" value="${r.id}" ${checked.size ? (checked.has(r.id) ? 'checked' : '') : k < 3 ? 'checked' : ''}> ${esc(r.name)}</label>`).join('');
-  const sel = $$('#in_runs input:checked').map(i => i.value);
+  if (!S.inSel) S.inSel = new Set(runs.slice(0, 3).map(r => r.id));   // first visit: the first three runs; afterwards what the user ticked
+  $('#in_runs').innerHTML = runs.map(r => `<label><input type="checkbox" value="${r.id}" ${S.inSel.has(r.id) ? 'checked' : ''}> ${esc(r.name)}</label>`).join('');
+  const sel = runs.filter(r => S.inSel.has(r.id)).map(r => r.id);
   let order = S.data.userIds.map((_, j) => j);
   if ($('#in_order').value === 'diff' && sel.length >= 2) { const a = findRun(sel[0]).perUser['NDCG@20'], b = findRun(sel[1]).perUser['NDCG@20']; order.sort((x, y) => Math.abs(b[y] - a[y]) - Math.abs(b[x] - a[x])); }
-  if (!order.includes(S.inRow)) S.inRow = order[0];
+  const okey = `${$('#in_order').value}|${sel.slice(0, 2).join('|')}`;
+  if (okey !== S.inOrder) { S.inOrder = okey; if ($('#in_order').value === 'diff') S.inRow = order[0]; }   // a new order starts at its top user
+  if (!order.slice(0, 500).includes(S.inRow)) S.inRow = order[0];
   $('#in_user').innerHTML = order.slice(0, 500).map(j => `<option value="${j}">${esc(S.data.userIds[j])}</option>`).join('');
   $('#in_user').value = S.inRow;
+  if (!sel.length) { $('#in_body').innerHTML = `<p class="note">${tr('Tick at least one run above.', '請在上方勾選至少一個執行。')}</p>`; return; }
   const v = await call({ type: 'inspect', runIds: sel, row: S.inRow });
   const item = i => `<span class="it ${i.hit ? 'hit' : ''} ${i.tail ? 'tail' : 'head'}" title="${esc(i.id)} · ${i.pop} ${tr('training interactions', '筆訓練互動')}">${esc(i.name || '#' + i.id)}</span>`;
   $('#in_body').innerHTML = `<p>${tr(`User <b>${esc(v.user)}</b> · ${v.nTrain} train+valid interactions, ${(100 * v.tailShare).toFixed(0)}% long tail · ${v.nTest} test interactions`, `使用者 <b>${esc(v.user)}</b> · ${v.nTrain} 筆訓練＋驗證互動，${(100 * v.tailShare).toFixed(0)}% 為長尾 · ${v.nTest} 筆測試互動`)}</p>
@@ -607,10 +624,10 @@ document.addEventListener('click', async e => {
   if (lb) { menu.hidden = !menu.hidden; lb.setAttribute('aria-expanded', String(!menu.hidden)); }
   else if (!menu.hidden) { menu.hidden = true; $('#langbtn').setAttribute('aria-expanded', 'false'); }
   const ls = e.target.closest('[data-setlang]'); if (ls && ls.dataset.setlang !== getLang()) relabel(ls.dataset.setlang);
-  const tr = e.target.closest('[data-track]'); if (tr) await setTrack(tr.dataset.track);
+  const tk = e.target.closest('[data-track]'); if (tk) await setTrack(tk.dataset.track);
   const so = e.target.closest('[data-sort]'); if (so) { S.sort = { key: so.dataset.sort, dir: S.sort.key === so.dataset.sort ? -S.sort.dir : -1 }; renderLeaderboard(); }
   const rp = e.target.closest('[data-report]'); if (rp) { show('report'); $('#rp_run').value = rp.dataset.report; renderReport(); }
-  const dl = e.target.closest('[data-del]'); if (dl) { await deleteRun(dl.dataset.del); S.my = await allRuns(); renderRuns(); }
+  const dl = e.target.closest('[data-del]'); if (dl) { await deleteRun(dl.dataset.del); await loadMy(); renderRuns(); }
   const sp = e.target.closest('#split button'); if (sp) { S.split = sp.dataset.split; renderCase(); }
 });
 // a column group opens on its own main metric, so the chart and the ranking change with it
@@ -629,17 +646,33 @@ $('#a_algo').onchange = renderAlgoForm; $('#a_go').onclick = runBuiltin;
 $('#s_file').onchange = async e => { const f = e.target.files[0]; if (!f) return; S.subText = await f.text(); $('#s_fname').textContent = `${f.name} · ${(f.size / 1024).toFixed(0)} KB`; renderRunNeeds(); };
 $('#s_go').onclick = submitLists;
 $('#r_export').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toJSON(S.my)], { type: 'application/json' })); a.download = 'reclab_runs.json'; a.click(); };
-$('#r_import').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { for (const r of fromJSON(await f.text())) await saveRun(r); S.my = await allRuns(); renderRuns(); toast('Runs imported'); } catch (err) { toast(err.message); } };
+$('#r_import').onchange = async e => { const f = e.target.files[0]; if (!f) return; e.target.value = '';
+  try {
+    let ok = 0, bad = 0;
+    const ref = (await loadTrack(S.index[0].id)).runs.find(x => x.kind === 'base'), needAgg = Object.keys(ref.agg), needPU = Object.keys(ref.perUser);
+    for (const r of fromJSON(await f.text())) {
+      // every metric the report reads must be there, and per-user arrays must match the track's test users, or the report would pair the wrong users
+      const n = S.index.some(t => t.id === r.track) ? (await loadTrack(r.track)).evalUsers : r.track.startsWith('custom:') && S.data && r.track === dataTrack() ? S.data.evalUsers : null;
+      if (needAgg.some(k => r.agg[k] == null) || needPU.some(k => !r.perUser[k] || (n && r.perUser[k].length !== n))) { bad++; continue; }
+      await saveRun(r); ok++;
+    }
+    await loadMy(); renderRuns();
+    toast(tr(`${ok} runs imported${bad ? ` · ${bad} skipped (incomplete, or the user count does not match their track)` : ''}`, `已匯入 ${ok} 個執行${bad ? `，略過 ${bad} 個（指標不完整，或使用者數和所屬評測軌不符）` : ''}`));
+  } catch (err) { toast(err instanceof SyntaxError ? tr('Not a valid JSON file', '不是有效的 JSON 檔') : trMsg(err.message)); }
+};
 $('#in_user').onchange = e => { S.inRow = Number(e.target.value); renderInspector(); };
 $('#in_prev').onclick = () => { const o = $$('#in_user option'), k = o.findIndex(x => Number(x.value) === S.inRow); if (k > 0) { S.inRow = Number(o[k - 1].value); renderInspector(); } };
 $('#in_next').onclick = () => { const o = $$('#in_user option'), k = o.findIndex(x => Number(x.value) === S.inRow); if (k < o.length - 1) { S.inRow = Number(o[k + 1].value); renderInspector(); } };
-$('#in_runs').addEventListener('change', renderInspector); $('#in_order').onchange = renderInspector;
+$('#in_runs').addEventListener('change', () => { S.inSel = new Set($$('#in_runs input:checked').map(i => i.value)); renderInspector(); }); $('#in_order').onchange = renderInspector;
 window.addEventListener('hashchange', () => show(fromHash()));
 // switch language in place: fixed text via i18n.js, everything else re-rendered; a loaded dataset and the scroll position stay
 function relabel(l) {
   setLang(l);
   const y = scrollY;
+  S.my.forEach(nameLocal);
   fillTrackSelect(); show(S.tab); scrollTo(0, y);
+  if (S.outA && !S.busy) $('#a_out').innerHTML = S.outA();
+  if (S.outS && !S.busy) $('#s_out').innerHTML = S.outS();
   if (S.tab !== 'run') { renderRunNeeds(); renderAlgoForm(); }
   tour.refresh();
 }
@@ -680,7 +713,7 @@ const tour = (() => {
       <div class="tour-btns"><button data-t="skip">${k === TOUR.length - 1 ? tr('Close', '關閉') : tr('Skip tour', '略過導覽')}</button><span></span>${k ? `<button data-t="back">${tr('Back', '上一步')}</button>` : ''}<button class="primary" data-t="next">${k === TOUR.length - 1 ? tr('Finish', '完成') : tr('Next', '下一步')}</button></div>`;
     const el = st.el && vis(st.el);
     if (el) { const r = el.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 40) el.scrollIntoView({ block: r.height > innerHeight * 0.6 ? 'start' : 'center' }); }
-    requestAnimationFrame(place);
+    place(); requestAnimationFrame(place); setTimeout(() => { if (!root.hidden) place(); }, 300);   // now, after the next paint, and once late content has laid out
     card.querySelector('[data-t="next"]').focus();
   }
   function end(back) { root.hidden = true; document.body.classList.remove('touring'); done(); if (back && S.tab !== from) show(from); }
@@ -697,7 +730,7 @@ applyStatic();
 (async () => {
   try {
     S.index = (await (await fetch('data/tracks/index.json')).json()).sort((a, b) => (a.internal ? 1 : 0) - (b.internal ? 1 : 0) || a.id.localeCompare(b.id));
-    S.my = await allRuns().catch(() => []);
+    S.my = (await allRuns().catch(() => [])).map(nameLocal);
     $('#a_algo').innerHTML = Object.entries(ALGOS).map(([k, A]) => `<option value="${k}">${esc(A.name)}</option>`).join('');
     fillTrackSelect();
     await setTrack(S.index[0].id);

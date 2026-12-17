@@ -240,7 +240,7 @@ export function readSubmission(text, ctx, maxErrors = 20) {
   let unknownU = 0, notEval = 0;
   for (let k = start; k < lines.length; k++) {
     const l = lines[k].trim(); if (!l) continue;
-    const [us, is, rs] = l.split(sep).map(s => s.trim());
+    const [us, is, rs] = l.split(sep).map(s => s.trim().replace(/^"|"$/g, ''));
     const u = uIndex.get(us), i = iIndex.get(is), rank = Number(rs);
     if (u === undefined) { unknownU++; continue; }
     if (i === undefined) { err(`line ${k + 1}: item "${is}" is not in the training catalogue`); continue; }
