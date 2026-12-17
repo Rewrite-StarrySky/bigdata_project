@@ -19,7 +19,7 @@ GitHub Pages serves `docs/`. Locally:
 python -m http.server 8000 --directory docs     # then open http://localhost:8000
 ```
 
-**Languages**: English and Traditional Chinese (EN / 中文 in the top bar; the browser language picks the default and the
+**Languages**: English and Traditional Chinese (globe menu in the top bar; the browser language picks the default and the
 choice is remembered). Fixed text is translated in `docs/i18n.js`; the lab engine itself stays English.
 
 **New users**: the site opens with a short interactive tour on the first visit (restart it with *Tour* in the top bar), and

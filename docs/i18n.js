@@ -162,6 +162,7 @@ export function applyStatic() {
   for (const [el, a, v] of attrs) el.setAttribute(a, T(v));
   for (const el of document.querySelectorAll('[data-zh]')) el.innerHTML = lang === 'zh' ? el.dataset.zh : el.dataset.en;
   for (const b of document.querySelectorAll('[data-setlang]')) b.classList.toggle('on', b.dataset.setlang === lang);
+  const cur = document.getElementById('langcur'); if (cur) cur.textContent = lang === 'zh' ? '中文' : 'EN';
 }
 export function setLang(l) {
   lang = l === 'zh' ? 'zh' : 'en';

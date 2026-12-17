@@ -604,6 +604,9 @@ document.addEventListener('click', async e => {
   const g = e.target.closest('[data-go]'); if (g) { const v = g.dataset.go; show(v.startsWith('back:') ? v.slice(5) : v); }
   const gd = e.target.closest('[data-guide]'); if (gd) { e.preventDefault(); show('guide'); requestAnimationFrame(() => $('#' + gd.dataset.guide + (getLang() === 'zh' ? '-zh' : ''))?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }
   if (e.target.closest('[data-tour="start"]')) tour.start();
+  const lb = e.target.closest('#langbtn'), menu = $('#langlist');
+  if (lb) { menu.hidden = !menu.hidden; lb.setAttribute('aria-expanded', String(!menu.hidden)); }
+  else if (!menu.hidden) { menu.hidden = true; $('#langbtn').setAttribute('aria-expanded', 'false'); }
   const ls = e.target.closest('[data-setlang]'); if (ls && ls.dataset.setlang !== getLang()) relabel(ls.dataset.setlang);
   const tr = e.target.closest('[data-track]'); if (tr) await setTrack(tr.dataset.track);
   const so = e.target.closest('[data-sort]'); if (so) { S.sort = { key: so.dataset.sort, dir: S.sort.key === so.dataset.sort ? -S.sort.dir : -1 }; renderLeaderboard(); }
@@ -643,7 +646,7 @@ function relabel(l) {
 const TOUR = [
   { title: ['Welcome to RecLab', '歡迎使用 RecLab'], text: ['RecLab evaluates top-N recommendation algorithms under fixed rules: the same split, the same metrics, significance tests against tuned baselines. Everything runs in this browser tab. This short tour shows where things are; use → / ← or the buttons.', 'RecLab 用固定規則評測 Top-N 推薦演算法：相同的切分、相同的指標，並和調好參數的基準方法做顯著性檢定。所有運算都在這個瀏覽器分頁裡完成。這個簡短導覽會帶你認識各個區域；可以用 → / ← 或下方按鈕操作。'] },
   { el: '#tabs', title: ['Two halves', '兩大區塊'], text: ['Platform pages show the reference results for everyone. Workspace pages are where you load data, run or upload a method and read its report. Case study is the research behind the protocol.', '「平台」頁面顯示給所有人看的參考結果。「工作區」頁面讓你載入資料、執行或上傳方法並閱讀報表。「個案研究」是評測協定背後的研究。'] },
-  { el: '.global', title: ['Track and language', '評測軌與語言'], text: ['A track is a dataset plus a protocol. Every number on the platform pages refers to the track chosen here. EN / 中文 switches the language at any time.', '評測軌＝資料集＋評測協定。平台頁面上的每個數字都對應這裡選擇的評測軌。EN／中文 可以隨時切換介面語言。'] },
+  { el: '.global', title: ['Track and language', '評測軌與語言'], text: ['A track is a dataset plus a protocol. Every number on the platform pages refers to the track chosen here. The globe button switches the language at any time.', '評測軌＝資料集＋評測協定。平台頁面上的每個數字都對應這裡選擇的評測軌。地球按鈕可以隨時切換介面語言。'] },
   { tab: 'leaderboard', el: '#lbchart', title: ['Leaderboard', '排行榜'], text: ['All reference runs on the track. Click a column header in the table below to rank by another metric; the chart follows. Grey = baselines, aqua = re-ranked, orange = course project, blue = yours.', '本評測軌上的所有參考結果。點下方表格的欄位標題可以改用其他指標排名，圖表會跟著變。灰色 = 基準方法，青綠色 = 重排序，橘色 = 課程專題，藍色 = 你的。'] },
   { tab: 'data', el: '#drop', title: ['Step 1 · Load the data', '步驟 1 · 載入資料'], text: ['Download ml-1m.zip from GroupLens and drop it here. It is split with the official protocol inside this tab; nothing is uploaded. The checksum tells you whether you have the official split.', '從 GroupLens 下載 ml-1m.zip 並拖到這裡。它會在這個分頁裡用官方協定切分，不會上傳。檢查碼可以確認你拿到的是官方切分。'] },
   { tab: 'run', el: '#tab-run .evgrid', title: ['Step 2 · Run or submit', '步驟 2 · 執行或提交'], text: ['Left: upload your own model’s ranked lists as user,item,rank. Right: run a built-in baseline with its tuned parameters. Each run is scored immediately.', '左邊：上傳你的模型排序好的清單（user,item,rank）。右邊：用調好的參數執行內建基準方法。每次執行都會立即評分。'] },
@@ -680,7 +683,7 @@ const tour = (() => {
   }
   function end(back) { root.hidden = true; document.body.classList.remove('touring'); done(); if (back && S.tab !== from) show(from); }
   card.addEventListener('click', e => { const t = e.target.closest('[data-t]')?.dataset.t; if (t === 'next') k < TOUR.length - 1 ? go(k + 1) : end(false); else if (t === 'back') go(k - 1); else if (t === 'skip') end(true); });
-  document.addEventListener('keydown', e => { if (root.hidden) return; if (e.key === 'Escape') end(true); else if (e.key === 'ArrowRight') k < TOUR.length - 1 ? go(k + 1) : end(false); else if (e.key === 'ArrowLeft' && k) go(k - 1); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#langlist').hidden = true; if (root.hidden) return; if (e.key === 'Escape') end(true); else if (e.key === 'ArrowRight') k < TOUR.length - 1 ? go(k + 1) : end(false); else if (e.key === 'ArrowLeft' && k) go(k - 1); });
   addEventListener('resize', () => { if (!root.hidden) place(); });
   addEventListener('scroll', () => { if (!root.hidden) place(); }, { passive: true });
   return { refresh() { if (!root.hidden) go(k); }, start() { from = S.tab; root.hidden = false; document.body.classList.add('touring'); go(0); },

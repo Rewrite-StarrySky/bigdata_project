@@ -228,10 +228,14 @@ dl.faq dt { font-weight: 600; margin-top: .8rem; } dl.faq dd { margin: .25rem 0 
 
 /* languages: [data-l] blocks show only in their language; switch in the top bar */
 html[lang="zh-Hant"] [data-l="en"], html:not([lang="zh-Hant"]) [data-l="zh"] { display: none !important; }
-.langsw { display: inline-flex; border: 1px solid var(--line2); border-radius: 8px; overflow: hidden; }
-.langsw button { border: 0; border-radius: 0; padding: .38em .65em; background: var(--surface); color: var(--muted); font-weight: 600; }
-.langsw button + button { border-left: 1px solid var(--line2); }
-.langsw button.on { background: var(--accent); color: #fff; }
+.langmenu { position: relative; }
+#langbtn { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; }
+#langbtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.langmenu .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 9.5rem; padding: .3rem; background: var(--surface); border: 1px solid var(--line2); border-radius: 10px; box-shadow: 0 8px 24px rgba(16,24,40,.12); }
+.langmenu .menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: .45em .7em; border-radius: 6px; }
+.langmenu .menu button:hover { background: var(--surface2); }
+.langmenu .menu button.on { color: var(--accent); font-weight: 600; }
+.langmenu .menu button.on::after { content: "✓"; float: right; }
 .global { flex-wrap: wrap; justify-content: flex-end; }
 .global label, .global button { white-space: nowrap; }
 @media (max-width: 700px) { .global select { min-width: 0; max-width: 11rem; } }
