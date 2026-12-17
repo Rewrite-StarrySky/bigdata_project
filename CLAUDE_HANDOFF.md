@@ -100,9 +100,7 @@ pipeline/
 ## 6. 尚未完成（依優先順序）
 
 1. ~~交叉驗證在 Douban 中斷~~ **已修正（2026-12-17）**：原因是 `reclab.load_split` 在迴圈裡每圈都呼叫 `unique()`（O(n²)），Douban 會卡住數十分鐘。改成只算一次後，`lab_crosscheck.py` 在 ML-1M 與 Douban 共 234 個值通過（最大差距 2.4e-14，約 25 秒）。`run()` 失敗時現在會印出 node 的 stderr。
-2. **在瀏覽器把最終版走一遍**：最終建置之後、Case study 的 Tmall 切分鍵從 'time' 改成 'chronological' 之後，都還沒重新檢查。
-   - 測試資料放在 `docs/_localtest/`（已在 .gitignore 中），裡面有 ML-1M 切分檔和 `ml1m_mf_trp.csv`。可以用 JS 建立 DataTransfer 模擬拖放。
-   - 要確認 Case study 頁的「Project diagnostics」表格（runs 的 `caseStudy` 欄位）有正確顯示。
+2. ~~在瀏覽器把最終版走一遍~~ **已完成（2026-12-17）**：發現 `docs/app.js` 在 commit 41e81d2 被存成 Big5 亂碼（UTF-8 被當 CP950 讀再存回；`·`→`繚`、`—`/`→`/`…` 變成 `??` 並吃掉後一個字元），整個網站卡在 Loading。已依上下文和舊版 83d3d21 的用字還原。之後在 Windows 上**不要用 PowerShell 5.1 的 Get-Content/Set-Content 改檔**（預設編碼不是 UTF-8）。還原後實測：前台四頁、載入 ML-1M 切分檔（統計與 stats.json 相同）、上傳 TRP 清單（NDCG@20 0.2790）、報表、Case study（diagnostics 表、Tmall time/random 切換）、Inspector 都正常，console 無錯誤。
 3. **重現閘門，以及 ML-100K 和協定 B 的 track**：要等使用者把 `ml-1m.zip`、`ml-100k.zip` 下載到 `C:\DATA\巨量資料\datasets` 並解壓。
    - 先跑 `node pipeline/lab_build.mjs --repro`，預期 998,539 筆、5,399 位使用者、3,258 個品項、train 798,832 筆。
    - 閘門通過後，把印出的 checksum 填進 `lab_build.mjs` 裡 TRACKS 的 `checksum` 欄位，再跑 `--refs ml-1m.A ml-1m.B ml-100k.A ml-100k.B`。

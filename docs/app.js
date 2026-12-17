@@ -9,10 +9,10 @@ import { unzip } from './lab/zip.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const fmt = (m, v) => (v == null || Number.isNaN(v) ? '?? : /^(ARP)/.test(m) ? v.toFixed(1) : /^(ACLT|Novelty)/.test(m) ? v.toFixed(3) : v.toFixed(4));
+const fmt = (m, v) => (v == null || Number.isNaN(v) ? '—' : /^(ARP)/.test(m) ? v.toFixed(1) : /^(ACLT|Novelty)/.test(m) ? v.toFixed(3) : v.toFixed(4));
 const pct = (x, d = 1) => `${x >= 0 ? '+' : ''}${(100 * x).toFixed(d)}%`;
 const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 3500); };
-const PROTO = { time: 'A 繚 global time split 80/10/10', random: 'B 繚 random split 80/10/10 (seed 2020)', presplit: 'pre-split files' };
+const PROTO = { time: 'A · global time split 80/10/10', random: 'B · random split 80/10/10 (seed 2020)', presplit: 'pre-split files' };
 const COLS = {
   acc: ['NDCG', 'Recall', 'Precision', 'MRR', 'MAP', 'HR'],
   bias: ['NDCG', 'ARP', 'APLT', 'ACLT', 'Gini'],
@@ -54,7 +54,7 @@ async function setTrack(id) {
   render();
 }
 function fillTrackSelect() {
-  const opts = S.index.map(t => `<option value="${t.id}">${esc(t.dataset)} 繚 ${t.protocol === 'time' ? 'A' : 'B'}${t.internal ? ' (internal)' : ''}</option>`);
+  const opts = S.index.map(t => `<option value="${t.id}">${esc(t.dataset)} · ${t.protocol === 'time' ? 'A' : 'B'}${t.internal ? ' (internal)' : ''}</option>`);
   if (S.data && !S.data.matched) opts.push(`<option value="custom:${S.data.fingerprint}">Your loaded data</option>`);
   $('#track').innerHTML = opts.join('');
   if (S.trackId) $('#track').value = S.trackId;
@@ -105,7 +105,7 @@ function bars(groups, labels, { w = 640, h = 260, yFmt = v => v, colors = PALETT
   labels.forEach((lab, j) => {
     g += `<text x="${L + gw * j + gw / 2}" y="${T + H + 18}" text-anchor="middle">${esc(lab)}</text>`;
     groups.forEach((s, k) => { const v = s.vals[j], x = L + gw * j + (gw - bw * groups.length) / 2 + k * bw, y = T + H - v / max * H;
-      g += `<rect x="${x}" y="${y}" width="${bw - 2}" height="${T + H - y}" fill="${colors[k % colors.length]}"><title>${esc(s.name)} 繚 ${esc(lab)}: ${yFmt(v)}</title></rect>`; });
+      g += `<rect x="${x}" y="${y}" width="${bw - 2}" height="${T + H - y}" fill="${colors[k % colors.length]}"><title>${esc(s.name)} · ${esc(lab)}: ${yFmt(v)}</title></rect>`; });
   });
   groups.forEach((s, k) => { g += `<rect x="${L + Wd + 14}" y="${T + 4 + k * 20}" width="14" height="10" fill="${colors[k % colors.length]}"/><text class="lbl" x="${L + Wd + 34}" y="${T + 13 + k * 20}">${esc(s.name)}</text>`; });
   return `<svg viewBox="0 0 ${w} ${h}" role="img">${g}</svg>`;
@@ -117,7 +117,7 @@ function renderOverview() {
   const base = t.runs.filter(r => r.kind === 'base').sort((a, b) => b.agg['NDCG@20'] - a.agg['NDCG@20']);
   const nAlgo = Object.keys(ALGOS).length + Object.keys(RERANKERS).length;
   $('#ovtiles').innerHTML = [
-    ['Tracks', S.index.length, S.index.map(x => x.dataset.split(' ')[0] + (x.protocol === 'time' ? ' A' : ' B')).join(' 繚 ')],
+    ['Tracks', S.index.length, S.index.map(x => x.dataset.split(' ')[0] + (x.protocol === 'time' ? ' A' : ' B')).join(' · ')],
     ['Standard metrics', Object.keys(METRICS).length, 'at K = 10, 20, 50, each with its source'],
     ['Built-in baselines', nAlgo, 'tuned on valid; run them in your browser'],
     ['Your data', 'stays local', 'parsed, split and scored in this tab'],
@@ -133,24 +133,24 @@ function renderOverview() {
 }
 
 function renderBenchmarks() {
-  $('#tracklist').innerHTML = S.index.map(t => `<button class="trackcard ${t.id === S.trackId ? 'on' : ''}" data-track="${t.id}"><b>${esc(t.dataset)}</b><span>${PROTO[t.protocol]}</span><small>${t.runs} reference runs${t.internal ? ' 繚 internal' : ''}</small></button>`).join('');
+  $('#tracklist').innerHTML = S.index.map(t => `<button class="trackcard ${t.id === S.trackId ? 'on' : ''}" data-track="${t.id}"><b>${esc(t.dataset)}</b><span>${PROTO[t.protocol]}</span><small>${t.runs} reference runs${t.internal ? ' · internal' : ''}</small></button>`).join('');
   const t = S.track; if (!t || t.custom) { $('#trackdetail').innerHTML = t ? '<p class="note">Your loaded data has no reference runs; see the Data page for its profile.</p>' : ''; return; }
   const s = t.stats, curve = t.profile.popCurve;
   $('#trackdetail').innerHTML = `
-    <h3>${esc(t.dataset)} 繚 ${PROTO[t.protocol]}</h3>
-    ${t.internal ? `<p class="warn">Internal track: ${esc(t.license)}</p>` : `<p>Data: <a href="${t.url}" target="_blank" rel="noopener">${esc(t.url)}</a> 繚 ${esc(t.license)}</p>`}
+    <h3>${esc(t.dataset)} · ${PROTO[t.protocol]}</h3>
+    ${t.internal ? `<p class="warn">Internal track: ${esc(t.license)}</p>` : `<p>Data: <a href="${t.url}" target="_blank" rel="noopener">${esc(t.url)}</a> · ${esc(t.license)}</p>`}
     <div class="evgrid"><div>${statsTable(s, t)}</div>
     <div><h4>Long tail (items by training popularity, log scale)</h4><div class="chartbox">${chart({ series: [{ color: '#34c3d9', pts: curve.map(([j, c]) => [j + 1, c]) }], xLabel: 'item rank', yLabel: 'interactions', logY: true, w: 700, h: 260, R: 30, yFmt: v => v >= 1000 ? (v / 1000) + 'k' : v })}</div>
     <p class="foot">${t.profile.longTailItems} of ${s.items} items are long tail (outside the items that make up 80% of training interactions; Abdollahpouri et al. 2019).</p></div></div>
     <h4>Popularity drift</h4>${driftTable(t.profile.drift)}
-    <p class="foot">Equal-size windows over the training data (T1?吋10), then valid and test. Overlap = Jaccard of each window's top-20% items with T1's; Spearman = rank correlation between the window's item counts and the overall training counts (items already seen).</p>
+    <p class="foot">Equal-size windows over the training data (T1…T10), then valid and test. Overlap = Jaccard of each window's top-20% items with T1's; Spearman = rank correlation between the window's item counts and the overall training counts (items already seen).</p>
     <h4>Rules</h4><p>${protocolText(t.protocol)} Model selection for the reference runs: ${esc(t.selection)}. Built ${t.built}.</p>`;
 }
 function statsTable(s, t) {
   const rows = [['users', s.users], ['items', s.items], ['train / valid / test interactions', `${s.train.toLocaleString()} / ${s.valid.toLocaleString()} / ${s.test.toLocaleString()}`],
-    ['evaluation users (test)', t.evalUsers ?? s.test_users], ['density of train', (100 * s.density).toFixed(2) + '%'], ['time span', `${s.time_start} ??${s.time_end}`],
+    ['evaluation users (test)', t.evalUsers ?? s.test_users], ['density of train', (100 * s.density).toFixed(2) + '%'], ['time span', `${s.time_start} → ${s.time_end}`],
     ['train ends / valid ends', `${s.cut_train} / ${s.cut_valid}`], ['Gini of item popularity (train)', s.item_pop_gini.toFixed(3)], ['share of train on top-20% items', (100 * s.head20_share_of_train).toFixed(1) + '%']];
-  if (s.raw_interactions) rows.unshift(['raw interactions ??after dedupe and 10-core', `${s.raw_interactions.toLocaleString()} ??${s.after_kcore.toLocaleString()}`]);
+  if (s.raw_interactions) rows.unshift(['raw interactions → after dedupe and 10-core', `${s.raw_interactions.toLocaleString()} → ${s.after_kcore.toLocaleString()}`]);
   return `<table class="t txt">${rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</table>`;
 }
 const driftTable = d => `<table class="t"><tr><th>window</th><th>from</th><th>to</th><th>interactions</th><th>top-20% overlap with T1</th><th>Spearman vs train popularity</th></tr>${d.map(r =>
@@ -166,12 +166,12 @@ function renderLeaderboard() {
   void dir;
   runs.sort((a, b) => ((b.agg[key] ?? -Infinity) - (a.agg[key] ?? -Infinity)) * (METRICS[key.split('@')[0]].higher ? 1 : -1) * (S.sort.dir === -1 ? 1 : -1));
   $('#lblead').innerHTML = t.custom ? 'Your loaded data: only your own runs are listed.' :
-    `${esc(t.dataset)} 繚 ${PROTO[t.protocol]} 繚 ${t.evalUsers.toLocaleString()} test users 繚 full ranking over ${t.stats.items.toLocaleString()} items. Baselines tuned on valid (${esc(t.selection)}).`;
-  const head = `<tr><th>#</th><th>Method</th><th>type</th>${cols.map(c => `<th class="sortable ${c === key ? 'sorted' : ''}" data-sort="${c}" title="${esc(METRICS[c.split('@')[0]].def)}">${c}${METRICS[c.split('@')[0]].higher ? ' ?? : ' ??}</th>`).join('')}<th>train time</th></tr>`;
+    `${esc(t.dataset)} · ${PROTO[t.protocol]} · ${t.evalUsers.toLocaleString()} test users · full ranking over ${t.stats.items.toLocaleString()} items. Baselines tuned on valid (${esc(t.selection)}).`;
+  const head = `<tr><th>#</th><th>Method</th><th>type</th>${cols.map(c => `<th class="sortable ${c === key ? 'sorted' : ''}" data-sort="${c}" title="${esc(METRICS[c.split('@')[0]].def)}">${c}${METRICS[c.split('@')[0]].higher ? ' ↓' : ' ↑'}</th>`).join('')}<th>train time</th></tr>`;
   const body = runs.map((r, k) => {
-    const ciTxt = r.perUser[key] ? (() => { const [lo, hi] = ci(r.perUser[key]); return `<small> 簣${((hi - lo) / 2).toFixed(4)}</small>`; })() : '';
+    const ciTxt = r.perUser[key] ? (() => { const [lo, hi] = ci(r.perUser[key]); return `<small> ±${((hi - lo) / 2).toFixed(4)}</small>`; })() : '';
     return `<tr class="${r.kind}"><td>${k + 1}</td><td title="${esc(r.source || '')}">${esc(r.name)}${r.params && r.kind !== 'case' ? `<div class="sub">${esc(Object.entries(r.params).filter(([p]) => p !== 'seed').map(([p, v]) => `${p}=${v}`).join(', '))}</div>` : ''}</td>
-      <td><span class="kind ${r.kind}">${KIND[r.kind] || r.kind}</span></td>${cols.map(c => `<td>${fmt(c, r.agg[c])}${c === key ? ciTxt : ''}</td>`).join('')}<td>${r.fitSec != null ? r.fitSec.toFixed(1) + ' s' : '??}</td></tr>`;
+      <td><span class="kind ${r.kind}">${KIND[r.kind] || r.kind}</span></td>${cols.map(c => `<td>${fmt(c, r.agg[c])}${c === key ? ciTxt : ''}</td>`).join('')}<td>${r.fitSec != null ? r.fitSec.toFixed(1) + ' s' : '—'}</td></tr>`;
   }).join('');
   $('#lbtable').innerHTML = `<table class="t lb">${head}${body}</table>`;
   $('#lbfoot').innerHTML = `${t.custom ? '' : 'Course-project entries are the project\'s own lists (MF / LightGCN backbones, seed 0), scored by this engine; they were not tuned by the platform. '}Train time is measured on the build machine (Node, one thread) for built-in runs.`;
@@ -199,7 +199,7 @@ async function readFiles(fileList) {
   return out;
 }
 async function loadData(fileList) {
-  $('#datainfo').innerHTML = '<p class="note">Reading and splitting??/p>';
+  $('#datainfo').innerHTML = '<p class="note">Reading and splitting…</p>';
   try {
     const files = await readFiles(fileList), t0 = performance.now();
     const d = await call({ type: 'load', files, protocol: $('#protocol').value, format: $('#format').value });
@@ -216,11 +216,11 @@ async function loadData(fileList) {
 function renderData() {
   const d = S.data; if (!d) { $('#datainfo').innerHTML = ''; return; }
   const ref = d.matched && S.index.find(t => t.id === d.matched);
-  const cs = ref?.checksum ? (ref.checksum === d.checksum ? '<span class="pos">??identical to the official split</span>' : '<span class="neg">??differs from the official checksum</span>') : '';
+  const cs = ref?.checksum ? (ref.checksum === d.checksum ? '<span class="pos">✓ identical to the official split</span>' : '<span class="neg">✗ differs from the official checksum</span>') : '';
   $('#datainfo').innerHTML = `
-    <div class="panel"><p><b>${esc(d.source)}</b> 繚 ${PROTO[d.protocol]} 繚 read and split in ${(d.ms / 1000).toFixed(1)} s</p>
+    <div class="panel"><p><b>${esc(d.source)}</b> · ${PROTO[d.protocol]} · read and split in ${(d.ms / 1000).toFixed(1)} s</p>
     <p>Split checksum (SHA-256): <code class="hash">${d.checksum}</code> ${cs}</p>
-    <p>${d.matched ? `This split has the same sizes as the reference track <b>${esc(ref.dataset)} 繚 ${ref.protocol === 'time' ? 'A' : 'B'}</b>, so your runs are compared user-by-user with its reference runs.` : 'No reference track has these sizes: your runs are compared with the built-in baselines you run on this data.'}
+    <p>${d.matched ? `This split has the same sizes as the reference track <b>${esc(ref.dataset)} · ${ref.protocol === 'time' ? 'A' : 'B'}</b>, so your runs are compared user-by-user with its reference runs.` : 'No reference track has these sizes: your runs are compared with the built-in baselines you run on this data.'}
     ${d.hasNames ? ' Item titles found and shown in the Inspector.' : ''}</p></div>
     <div class="evgrid"><div><h4>Split</h4>${statsTable(d.stats, d)}</div><div><h4>Popularity drift</h4>${driftTable(d.profile.drift)}</div></div>`;
   renderRunNeeds();
@@ -229,7 +229,7 @@ function renderData() {
 // ------------------------------------------------------------------------------------------------ workspace: run / submit
 function renderRunNeeds() {
   const ok = !!S.data;
-  $('#runneeds').innerHTML = ok ? `Data: <b>${esc(S.data.source)}</b> 繚 ${S.data.evalUsers.toLocaleString()} test users${S.data.matched ? ` 繚 track ${esc(S.track.dataset)}` : ''}.` : 'Load a dataset first (step 1). Scoring needs the split to check ids and mask training items.';
+  $('#runneeds').innerHTML = ok ? `Data: <b>${esc(S.data.source)}</b> · ${S.data.evalUsers.toLocaleString()} test users${S.data.matched ? ` · track ${esc(S.track.dataset)}` : ''}.` : 'Load a dataset first (step 1). Scoring needs the split to check ids and mask training items.';
   $('#a_go').disabled = !ok; $('#s_go').disabled = !ok || !S.subText;
 }
 function renderAlgoForm() {
@@ -249,19 +249,19 @@ async function runBuiltin() {
   const rr = $('#a_rr').value, lam = Number($('#a_lam').value);
   const spec = { algo, params, rerank: rr ? { id: rr, params: { lambda: lam } } : null };
   const runId = `local:${algo}${rr ? '+' + rr + '@' + lam : ''}:${Date.now().toString(36)}`;
-  $('#a_go').disabled = true; $('#a_out').innerHTML = '<div class="progress"><div></div></div><p class="note" id="a_phase">starting??/p>';
+  $('#a_go').disabled = true; $('#a_out').innerHTML = '<div class="progress"><div></div></div><p class="note" id="a_phase">starting…</p>';
   try {
     const r = await call({ type: 'run', spec, runId }, p => { $('#a_phase').textContent = `${p.phase} ${(100 * p.f).toFixed(0)}%`; $('#a_out .progress div').style.width = `${(p.phase === 'fit' ? 70 : 70 + 30) * p.f}%`; });
-    const run = { id: runId, name: `${A.name}${rr ? ` + ${RERANKERS[rr].name} 弇=${lam}` : ''} (yours)`, kind: rr ? 'rerank' : 'base', local: true, algo, params, rerank: spec.rerank,
+    const run = { id: runId, name: `${A.name}${rr ? ` + ${RERANKERS[rr].name} λ=${lam}` : ''} (yours)`, kind: rr ? 'rerank' : 'base', local: true, algo, params, rerank: spec.rerank,
       track: trackKey(), created: new Date().toISOString(), source: 'built-in algorithm run in this browser', ...r };
     await addRun(run); S.session.add(runId);
-    $('#a_out').innerHTML = `<p class="pos">Done: NDCG@20 ${fmt('N', r.agg['NDCG@20'])} 繚 APLT@20 ${fmt('A', r.agg['APLT@20'])} 繚 training ${r.fitSec.toFixed(1)} s 繚 ${r.msPerUser.toFixed(2)} ms/user</p><button data-report="${runId}">Open report ??/button>`;
+    $('#a_out').innerHTML = `<p class="pos">Done: NDCG@20 ${fmt('N', r.agg['NDCG@20'])} · APLT@20 ${fmt('A', r.agg['APLT@20'])} · training ${r.fitSec.toFixed(1)} s · ${r.msPerUser.toFixed(2)} ms/user</p><button data-report="${runId}">Open report →</button>`;
   } catch (e) { $('#a_out').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
   $('#a_go').disabled = false;
 }
 async function submitLists() {
   const name = $('#s_name').value.trim() || 'My method', runId = `upload:${Date.now().toString(36)}`;
-  $('#s_go').disabled = true; $('#s_out').innerHTML = '<p class="note">Checking and scoring??/p>';
+  $('#s_go').disabled = true; $('#s_out').innerHTML = '<p class="note">Checking and scoring…</p>';
   try {
     const r = await call({ type: 'submit', text: S.subText, runId });
     if (r.errors) { $('#s_out').innerHTML = `<p class="err">The file was not scored:</p><ul class="errs">${r.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>`; return; }
@@ -270,7 +270,7 @@ async function submitLists() {
       paramsText: $('#s_params').value.trim(), tunedOnValid: $('#s_valid').checked, fitSec: t > 0 ? t : null, declaredCost: true,
       source: `submitted lists${$('#s_valid').checked ? ', declared tuned on valid only' : ', tuning not declared'}`, ...r };
     await addRun(run); S.session.add(runId);
-    $('#s_out').innerHTML = `${r.warnings.map(w => `<p class="note">${esc(w)}</p>`).join('')}<p class="pos">Scored: NDCG@20 ${fmt('N', r.agg['NDCG@20'])} 繚 Recall@20 ${fmt('R', r.agg['Recall@20'])} 繚 APLT@20 ${fmt('A', r.agg['APLT@20'])}</p><button data-report="${runId}">Open report ??/button>`;
+    $('#s_out').innerHTML = `${r.warnings.map(w => `<p class="note">${esc(w)}</p>`).join('')}<p class="pos">Scored: NDCG@20 ${fmt('N', r.agg['NDCG@20'])} · Recall@20 ${fmt('R', r.agg['Recall@20'])} · APLT@20 ${fmt('A', r.agg['APLT@20'])}</p><button data-report="${runId}">Open report →</button>`;
   } catch (e) { $('#s_out').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
   finally { $('#s_go').disabled = false; }
 }
@@ -279,18 +279,18 @@ async function addRun(run) { await saveRun(run); S.my = await allRuns(); }
 // ------------------------------------------------------------------------------------------------ workspace: runs
 function renderRuns() {
   const runs = runsHere();
-  $('#r_hint').textContent = `${S.my.filter(r => r.track === trackKey()).length} of your runs on this track 繚 ${S.my.length} in total`;
+  $('#r_hint').textContent = `${S.my.filter(r => r.track === trackKey()).length} of your runs on this track · ${S.my.length} in total`;
   $('#runtable').innerHTML = `<table class="t"><tr><th>Method</th><th>type</th><th>NDCG@20</th><th>Recall@20</th><th>APLT@20</th><th>Coverage@20</th><th>added</th><th></th></tr>${runs.map(r =>
-    `<tr class="${r.kind}"><td>${esc(r.name)}${r.url ? ` <a href="${esc(r.url)}" target="_blank" rel="noopener">??/a>` : ''}</td><td><span class="kind ${r.kind}">${KIND[r.kind] || r.kind}</span></td><td>${fmt('N', r.agg['NDCG@20'])}</td><td>${fmt('R', r.agg['Recall@20'])}</td>
+    `<tr class="${r.kind}"><td>${esc(r.name)}${r.url ? ` <a href="${esc(r.url)}" target="_blank" rel="noopener">↗</a>` : ''}</td><td><span class="kind ${r.kind}">${KIND[r.kind] || r.kind}</span></td><td>${fmt('N', r.agg['NDCG@20'])}</td><td>${fmt('R', r.agg['Recall@20'])}</td>
      <td>${fmt('A', r.agg['APLT@20'])}</td><td>${fmt('C', r.agg['Coverage@20'])}</td><td>${r.created ? r.created.slice(0, 10) : 'reference'}</td>
-     <td><button data-report="${r.id}">report</button>${r.created ? ` <button data-del="${r.id}" title="delete from this browser">??/button>` : ''}</td></tr>`).join('')}</table>`;
+     <td><button data-report="${r.id}">report</button>${r.created ? ` <button data-del="${r.id}" title="delete from this browser">✕</button>` : ''}</td></tr>`).join('')}</table>`;
 }
 
 // ------------------------------------------------------------------------------------------------ workspace: report
 function renderReport() {
   const runs = runsHere(), sel = $('#rp_run');
   const cur = sel.value && runs.some(r => r.id === sel.value) ? sel.value : (S.my.filter(r => r.track === trackKey()).at(-1)?.id || runs[0]?.id);
-  sel.innerHTML = runs.map(r => `<option value="${r.id}">${esc(r.name)} 繚 ${KIND[r.kind] || r.kind}</option>`).join('');
+  sel.innerHTML = runs.map(r => `<option value="${r.id}">${esc(r.name)} · ${KIND[r.kind] || r.kind}</option>`).join('');
   if (cur) sel.value = cur;
   const A = findRun(cur), t = S.track;
   if (!A) { $('#rp_body').innerHTML = '<p class="note">No runs on this track yet.</p>'; return; }
@@ -304,15 +304,15 @@ function renderReport() {
   S.lastReport = { A, as, cmp, t };
   // tiles
   const tiles = ['NDCG@20', 'Recall@20', 'APLT@20', 'Coverage@20'].map(m => { const v = A.agg[m], c = A.perUser[m] ? ci(A.perUser[m]) : null;
-    return `<div class="tile"><div class="k">${m}</div><div class="v">${fmt(m, v)}</div><div class="s">${c ? `95% CI ${fmt(m, c[0])} ??${fmt(m, c[1])}` : 'list-level metric'}${B ? ` 繚 ${esc(B.name)} ${fmt(m, B.agg[m])}` : ''}</div></div>`; }).join('');
+    return `<div class="tile"><div class="k">${m}</div><div class="v">${fmt(m, v)}</div><div class="s">${c ? `95% CI ${fmt(m, c[0])} – ${fmt(m, c[1])}` : 'list-level metric'}${B ? ` · ${esc(B.name)} ${fmt(m, B.agg[m])}` : ''}</div></div>`; }).join('');
   // strengths & weaknesses
   const sw = as.items.map(i => `<li class="${i.kind}"><b>${esc(i.title)}</b><br><span>${esc(i.text)}</span></li>`).join('');
   // comparison table
   const ctab = `<table class="t"><tr><th>against</th>${cmpMetrics.map(m => `<th>${m}</th>`).join('')}</tr>${others.map(o => `<tr><td>${esc(o.name)}</td>${cmpMetrics.map(m => {
-    const r = cmp.find(x => x.against === o && x.metric === m); if (!r) return '<td>??/td>';
+    const r = cmp.find(x => x.against === o && x.metric === m); if (!r) return '<td>—</td>';
     const good = (METRICS[m.split('@')[0]].higher ? r.diff > 0 : r.diff < 0), sig = r.pAdj < ALPHA;
     return `<td class="${sig ? (good ? 'pos' : 'neg') : ''}" title="${fmtP(r.pAdj)} (Holm)">${pct(r.rel)}${sig ? ' *' : ''}</td>`; }).join('')}</tr>`).join('')}</table>
-    <p class="foot">Relative difference of the mean (this run vs the row). * = significant at 帢 = ${ALPHA} after Holm correction over all ${cmp.length} comparisons (${test === 't' ? 'paired t-test' : 'Wilcoxon signed-rank'}, ${t.evalUsers.toLocaleString()} users). Hover a cell for the adjusted p-value.</p>`;
+    <p class="foot">Relative difference of the mean (this run vs the row). * = significant at α = ${ALPHA} after Holm correction over all ${cmp.length} comparisons (${test === 't' ? 'paired t-test' : 'Wilcoxon signed-rank'}, ${t.evalUsers.toLocaleString()} users). Hover a cell for the adjusted p-value.</p>`;
   // trade-off
   const all = runsHere(true), pts = all.map((r, k) => ({ id: r.id, x: r.agg['APLT@20'], y: r.agg['NDCG@20'], label: r.name, color: r.id === A.id ? '#ff8a3d' : r.kind === 'case' ? '#c97bff' : r.kind === 'rerank' ? '#34c3d9' : '#9aa6b8', r: r.id === A.id ? 9 : 6, ring: r.id === A.id, showLabel: r.id === A.id || r.kind === 'base' }));
   const front = pareto(pts, true);
@@ -329,13 +329,13 @@ function renderReport() {
   const steps = t.steps || [], tser = [A, ...(B ? [B] : []), ...refs.filter(r => r.algo === 'mostpop' && r !== B)].filter(r => r.temporal).map((r, k) => ({ name: r.name, color: [PALETTE[0], PALETTE[1], PALETTE[7]][k], dots: true,
     pts: r.temporal.map((x, s) => [s + 1, x && steps[s]?.users >= 30 ? x.NDCG : null]) }));
   $('#rp_body').innerHTML = `
-    <div class="runhead"><h3>${esc(A.name)}</h3><span class="kind ${A.kind}">${KIND[A.kind] || A.kind}</span><span class="note">${esc(A.source || '')}${A.paramsText ? ' 繚 ' + esc(A.paramsText) : ''}${A.url ? ` 繚 <a href="${esc(A.url)}" target="_blank" rel="noopener">link</a>` : ''}</span></div>
+    <div class="runhead"><h3>${esc(A.name)}</h3><span class="kind ${A.kind}">${KIND[A.kind] || A.kind}</span><span class="note">${esc(A.source || '')}${A.paramsText ? ' · ' + esc(A.paramsText) : ''}${A.url ? ` · <a href="${esc(A.url)}" target="_blank" rel="noopener">link</a>` : ''}</span></div>
     <div class="tiles">${tiles}</div>
     <div class="evgrid"><div><h3>Measured strengths and weaknesses</h3>${B ? `<p class="note">Compared with the strongest reference baseline on NDCG@20, <b>${esc(B.name)}</b>, on the same ${t.evalUsers.toLocaleString()} test users. Each statement is generated by a fixed rule from the numbers shown.</p>` : '<p class="note">Run at least one built-in baseline on this data to get comparisons.</p>'}<ul class="sw">${sw}</ul></div>
     <div><h3>By design</h3>${card ? `<p>${esc(card.idea)}</p><p><b>Strengths:</b> ${card.strengths.map(esc).join('; ')}.</p><p><b>Weaknesses:</b> ${card.weaknesses.map(esc).join('; ')}.</p><p class="foot">${card.refs.map(esc).join('<br>')}</p>` : A.desc ? `<p>${esc(A.desc)}</p><p class="foot">as described by the submitter</p>` : '<p class="note">No design description for this run.</p>'}</div></div>
     <h3>Against every reference run</h3>${others.length ? ctab : '<p class="note">No other runs on this track.</p>'}
-    <h3>Accuracy vs popularity bias</h3><div class="chartbox">${chart({ points: pts, front, xLabel: 'APLT@20 (share of long-tail items in the lists) ??, yLabel: 'NDCG@20', w: 900, h: 380, R: 30, xFmt: v => v.toFixed(2), yFmt: v => v.toFixed(3) })}</div>
-    <p class="foot">Orange: this run 繚 grey: baselines 繚 blue: re-ranked 繚 purple: course-project entries. Dashed line: Pareto front (no run is better on both axes).</p>
+    <h3>Accuracy vs popularity bias</h3><div class="chartbox">${chart({ points: pts, front, xLabel: 'APLT@20 (share of long-tail items in the lists) →', yLabel: 'NDCG@20', w: 900, h: 380, R: 30, xFmt: v => v.toFixed(2), yFmt: v => v.toFixed(3) })}</div>
+    <p class="foot">Orange: this run · grey: baselines · blue: re-ranked · purple: course-project entries. Dashed line: Pareto front (no run is better on both axes).</p>
     <h3>Who gains, who loses</h3><div class="evgrid">${seg}</div>
     <div class="evgrid"><div><h3>Exposure by item popularity decile</h3><div class="chartbox">${ex}</div><p class="foot">Share of all top-20 slots going to each decile of items ranked by training popularity (1 = most popular 10%).</p></div>
     <div><h3>Over the test period</h3><div class="chartbox">${tser.length ? chart({ series: tser, xTicks: steps.map((_, k) => k + 1), xFmt: v => steps[v - 1]?.start.slice(2, 7) ?? '', xLabel: 'test period, 12 equal steps (start month)', yLabel: 'NDCG@20', w: 640, h: 260, yFmt: v => v.toFixed(2), R: 170 }) : ''}</div><p class="foot">The same lists scored against each step's interactions; steps with fewer than 30 users are left out.</p></div></div>`;
@@ -346,9 +346,9 @@ function exportReport(kind) {
   let text, mime, ext;
   if (kind === 'md') {
     const ms = ['NDCG', 'Recall', 'Precision', 'MRR', 'MAP', 'HR', 'ARP', 'APLT', 'ACLT', 'Gini', 'Coverage', 'Novelty', 'Personalization'];
-    text = `# RecLab report: ${A.name}\n\nTrack: ${t.dataset} 繚 ${PROTO[t.protocol]} 繚 ${t.evalUsers} test users 繚 full ranking\n\n` +
+    text = `# RecLab report: ${A.name}\n\nTrack: ${t.dataset} · ${PROTO[t.protocol]} · ${t.evalUsers} test users · full ranking\n\n` +
       `| metric | @10 | @20 | @50 |\n|---|---|---|---|\n` + ms.map(m => `| ${m} | ${KS.map(k => fmt(m, A.agg[`${m}@${k}`])).join(' | ')} |`).join('\n') +
-      `\n\n## Measured strengths and weaknesses (vs ${as.baseline?.name ?? '??})\n\n` + as.items.map(i => `- **${i.kind}: ${i.title}.** ${i.text}`).join('\n') +
+      `\n\n## Measured strengths and weaknesses (vs ${as.baseline?.name ?? '—'})\n\n` + as.items.map(i => `- **${i.kind}: ${i.title}.** ${i.text}`).join('\n') +
       `\n\n## Significance (Holm-adjusted p-values)\n\n| against | metric | this | other | rel. diff | p (Holm) |\n|---|---|---|---|---|---|\n` +
       cmp.map(r => `| ${r.against.name} | ${r.metric} | ${fmt(r.metric, r.a)} | ${fmt(r.metric, r.b)} | ${pct(r.rel)} | ${r.pAdj < 0.001 ? '<0.001' : r.pAdj.toFixed(3)} |`).join('\n') +
       `\n\nGenerated by RecLab on ${new Date().toISOString().slice(0, 10)}.\n`;
@@ -374,13 +374,13 @@ async function renderInspector() {
   $('#in_user').innerHTML = order.slice(0, 500).map(j => `<option value="${j}">${esc(S.data.userIds[j])}</option>`).join('');
   $('#in_user').value = S.inRow;
   const v = await call({ type: 'inspect', runIds: sel, row: S.inRow });
-  const item = i => `<span class="it ${i.hit ? 'hit' : ''} ${i.tail ? 'tail' : 'head'}" title="${esc(i.id)} 繚 ${i.pop} training interactions">${esc(i.name || '#' + i.id)}</span>`;
-  $('#in_body').innerHTML = `<p>User <b>${esc(v.user)}</b> 繚 ${v.nTrain} train+valid interactions, ${(100 * v.tailShare).toFixed(0)}% long tail 繚 ${v.nTest} test interactions</p>
+  const item = i => `<span class="it ${i.hit ? 'hit' : ''} ${i.tail ? 'tail' : 'head'}" title="${esc(i.id)} · ${i.pop} training interactions">${esc(i.name || '#' + i.id)}</span>`;
+  $('#in_body').innerHTML = `<p>User <b>${esc(v.user)}</b> · ${v.nTrain} train+valid interactions, ${(100 * v.tailShare).toFixed(0)}% long tail · ${v.nTest} test interactions</p>
     <h4>Actually interacted with in the test period</h4><div class="items">${v.truth.map(item).join('')}</div>
     ${sel.map(id => { const r = findRun(id), l = v.lists[id] || [], h = l.filter(i => i.hit).length;
-      return `<h4>${esc(r.name)} 繚 top 20 繚 ${h} hit${h === 1 ? '' : 's'} 繚 NDCG@20 ${fmt('N', r.perUser['NDCG@20'][S.inRow])}</h4><div class="items">${l.map(item).join('')}</div>`; }).join('')}
+      return `<h4>${esc(r.name)} · top 20 · ${h} hit${h === 1 ? '' : 's'} · NDCG@20 ${fmt('N', r.perUser['NDCG@20'][S.inRow])}</h4><div class="items">${l.map(item).join('')}</div>`; }).join('')}
     <h4>Profile (first 40 training items)</h4><div class="items">${v.profile.map(item).join('')}</div>
-    <p class="foot">Green outline = in the user's test interactions 繚 blue = long-tail item 繚 grey = short-head item.</p>`;
+    <p class="foot">Green outline = in the user's test interactions · blue = long-tail item · grey = short-head item.</p>`;
 }
 
 // ------------------------------------------------------------------------------------------------ case study
@@ -394,24 +394,24 @@ async function renderCase() {
   const EV = S.evidence, ds = $('#c_ds').value, h = EV.h1[ds], idx = h.window.map((_, k) => k + 1);
   const ser = [['cos_to_global', 'direction similarity', '#5b8cff'], ['spearman_proj_vs_windowpop', 'ranking power', '#ff8a3d'], ['head20_jaccard_vs_T1', 'top-20% overlap', '#34c3d9']];
   $('#h1chart').innerHTML = chart({ series: ser.map(([k, n, c]) => ({ name: n, color: c, dots: true, pts: idx.map((x, k2) => [x, h[k][k2]]) })),
-    xTicks: idx, xFmt: v => h.window[v - 1], xLabel: 'time window (T1 ??T10 = training, then valid, test)', yLabel: 'value', w: 760, h: 330, yFmt: v => v.toFixed(2) });
-  $('#h1foot').textContent = 'direction similarity = cosine(window popularity direction, global direction) 繚 ranking power = Spearman(global direction, the window\'s popularity) 繚 overlap = Jaccard of top-20% items with T1. Source: results/h1_*.csv.';
+    xTicks: idx, xFmt: v => h.window[v - 1], xLabel: 'time window (T1 … T10 = training, then valid, test)', yLabel: 'value', w: 760, h: 330, yFmt: v => v.toFixed(2) });
+  $('#h1foot').textContent = 'direction similarity = cosine(window popularity direction, global direction) · ranking power = Spearman(global direction, the window\'s popularity) · overlap = Jaccard of top-20% items with T1. Source: results/h1_*.csv.';
   const runs = EV.tmall.runs.filter(r => r.split === S.split), main = runs.find(r => r.seed === 2020 && r.mf_reg === 0);
   $$('#split button').forEach(b => b.classList.toggle('on', b.dataset.split === S.split));
-  $('#tmallbig').innerHTML = `<span class="${main.change >= 0 ? 'pos' : 'neg'}">${pct(main.change)}</span><small>DDC vs MF, MRR@10, paper's unregularized MF, seed 2020 繚 same code and data, only the split differs</small>`;
+  $('#tmallbig').innerHTML = `<span class="${main.change >= 0 ? 'pos' : 'neg'}">${pct(main.change)}</span><small>DDC vs MF, MRR@10, paper's unregularized MF, seed 2020 · same code and data, only the split differs</small>`;
   $('#tmalltable').innerHTML = `<table class="t"><tr><th>MF setting</th><th>seed</th><th>MF</th><th>DDC</th><th>change</th></tr>${runs.map(r =>
     `<tr><td>${r.mf_reg ? 'L2 reg ' + r.mf_reg : 'no reg (paper)'}</td><td>${r.seed}</td><td>${r.mf_mrr10.toFixed(4)}</td><td>${r.ddc_mrr10.toFixed(4)}</td><td class="${r.change >= 0 ? 'pos' : 'neg'}">${pct(r.change)}</td></tr>`).join('')}</table>
     <p class="foot">${esc(EV.tmall.metric)}. ${S.split === 'random' ? 'Only seed 2020 was run with the random split. The DDC paper reports about +13%.' : 'Mean over the 3 seeds: ' + [0, 0.001].map(reg => {
       const c = runs.filter(r => r.mf_reg === reg).map(r => r.change); return `${reg ? 'L2 reg' : 'no reg'} ${pct(mean(c))}`; }).join(', ') + '.'}</p>`;
   const F = EV.tables.final, key = Object.keys(F).find(k => (ds === 'ml1m') === /MovieLens/.test(k));
-  $('#finaltable').innerHTML = `<p class="foot">${esc(key)} 繚 source results/final.md</p>` + mdTable(F[key]);
+  $('#finaltable').innerHTML = `<p class="foot">${esc(key)} · source results/final.md</p>` + mdTable(F[key]);
   $('#gentable').innerHTML = mdTable(EV.tables.generality.table, /TRP/) + '<p class="foot">source results/generality.md</p>';
   const tid = ds === 'ml1m' ? 'ml-1m.A' : 'douban.A';
   if (S.index.some(t => t.id === tid)) {
     const t = await loadTrack(tid), cs = t.runs.filter(r => r.caseStudy);
     $('#casediag').innerHTML = `<table class="t"><tr><th>${esc(t.dataset)} (seed 0)</th><th>NDCG@20</th><th>APLT@20</th><th>TailRecall@20</th><th>HeadRatio@20</th><th>HeadGap</th></tr>${cs.map(r =>
       `<tr class="${/ours/.test(r.name) ? 'ours' : ''}"><td>${esc(r.name)}</td><td>${fmt('N', r.agg['NDCG@20'])}</td><td>${fmt('A', r.agg['APLT@20'])}</td><td>${r.caseStudy['TailRecall@20'].toFixed(4)}</td><td>${r.caseStudy['HeadRatio@20'].toFixed(3)}</td><td>${r.caseStudy.HeadGap.toFixed(3)}</td></tr>`).join('')}</table>
-      <p class="foot">Head = top 20% of items by training popularity (the project's definition, which differs from the platform's 80%-of-interactions short head). HeadRatio of users' actual test interactions: ${cs[0]?.caseStudy.HeadRatio_truth.toFixed(3) ?? '??}.</p>`;
+      <p class="foot">Head = top 20% of items by training popularity (the project's definition, which differs from the platform's 80%-of-interactions short head). HeadRatio of users' actual test interactions: ${cs[0]?.caseStudy.HeadRatio_truth.toFixed(3) ?? '—'}.</p>`;
   }
 }
 
@@ -420,7 +420,7 @@ const FRONT = ['overview', 'benchmarks', 'leaderboard', 'metrics'], BACK = ['dat
 function show(tab) {
   S.tab = tab; S.mode = FRONT.includes(tab) ? 'front' : 'back';
   document.body.classList.toggle('back', S.mode === 'back');
-  $('#modebtn').textContent = S.mode === 'back' ? '??Public site' : 'Workspace ??;
+  $('#modebtn').textContent = S.mode === 'back' ? '◂ Public site' : 'Workspace ▸';
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $$('.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + tab));
   const h = S.mode === 'back' ? `#workspace/${tab}` : `#${tab}`;
@@ -457,7 +457,7 @@ drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add(
 drop.addEventListener('dragleave', () => drop.classList.remove('over'));
 drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files.length) loadData(e.dataTransfer.files); });
 $('#a_algo').onchange = renderAlgoForm; $('#a_go').onclick = runBuiltin;
-$('#s_file').onchange = async e => { const f = e.target.files[0]; if (!f) return; S.subText = await f.text(); $('#s_fname').textContent = `${f.name} 繚 ${(f.size / 1024).toFixed(0)} KB`; renderRunNeeds(); };
+$('#s_file').onchange = async e => { const f = e.target.files[0]; if (!f) return; S.subText = await f.text(); $('#s_fname').textContent = `${f.name} · ${(f.size / 1024).toFixed(0)} KB`; renderRunNeeds(); };
 $('#s_go').onclick = submitLists;
 $('#r_export').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toJSON(S.my)], { type: 'application/json' })); a.download = 'reclab_runs.json'; a.click(); };
 $('#r_import').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { for (const r of fromJSON(await f.text())) await saveRun(r); S.my = await allRuns(); renderRuns(); toast('Runs imported'); } catch (err) { toast(err.message); } };
