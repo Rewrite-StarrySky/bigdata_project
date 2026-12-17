@@ -32,15 +32,18 @@ const better = (metric, d) => (LOWER.has(metric.split('@')[0]) ? d < 0 : d > 0);
  * Measured strengths and weaknesses of run A on a track. refs: reference runs of the track (perUser resolved).
  * Returns { baseline, items: [{ kind: 'strength'|'weakness'|'note', title, text }] }.
  * tr(en, zh) picks the UI language and T(label) translates data labels (both default to English).
+ * family: the report's comparison table (rows of compareMany). When it covers a comparison, its Holm-adjusted p-value
+ * is used, so the list and the table always agree on what is significant.
  */
-export function assess(A, refs, track, test = 't', tr = en => en, T = s => s) {
+export function assess(A, refs, track, test = 't', tr = en => en, T = s => s, family = null) {
   const items = [], add = (kind, title, text) => items.push({ kind, title, text }), sep = tr('; ', '；');
+  const rowsFor = (X, ms) => { const f = family && ms.map(m => family.find(r => r.against.id === X.id && r.metric === m)); return f && f.every(Boolean) ? f : compareMany(A, [X], ms, test); };
   const cands = refs.filter(r => r.kind === 'base' && r.id !== A.id && r.algo !== 'random');
   if (!cands.length) return { baseline: null, items };
   const B = cands.reduce((x, y) => (y.agg['NDCG@20'] > x.agg['NDCG@20'] ? y : x));
   const P = refs.find(r => r.algo === 'mostpop' && r.kind === 'base');
   // 1. accuracy against the strongest reference baseline
-  const acc = compareMany(A, [B], ['NDCG@20', 'Recall@20', 'MRR@20'], test);
+  const acc = rowsFor(B, ['NDCG@20', 'Recall@20', 'MRR@20']);
   const sigUp = acc.filter(r => r.pAdj < ALPHA && r.diff > 0), sigDown = acc.filter(r => r.pAdj < ALPHA && r.diff < 0);
   const line = rs => rs.map(r => `${r.metric} ${f4(r.a)} vs ${f4(r.b)} (${pct(r.rel)}, ${fmtP(r.pAdj)})`).join(sep);
   if (sigUp.length) add('strength', tr(`More accurate than the strongest reference baseline (${B.name})`, `比最強的參考基準方法（${B.name}）更準確`), line(sigUp));
@@ -48,11 +51,11 @@ export function assess(A, refs, track, test = 't', tr = en => en, T = s => s) {
   if (!sigUp.length && !sigDown.length) add('note', tr(`No significant accuracy difference from ${B.name}`, `和 ${B.name} 的準確度沒有顯著差異`), line(acc));
   // 2. the non-personalised floor
   if (P && A.algo !== 'mostpop' && P.id !== A.id) {
-    const [r] = compareMany(A, [P], ['NDCG@20'], test);
-    if (!(r.pAdj < ALPHA && r.diff > 0)) add('weakness', tr('Does not significantly beat the non-personalised MostPop baseline', '沒有顯著勝過非個人化的 MostPop 基準'), `NDCG@20 ${f4(r.a)} vs ${f4(r.b)} (${pct(r.rel)}, ${fmtP(r.p)})`);
+    const [r] = rowsFor(P, ['NDCG@20']);
+    if (!(r.pAdj < ALPHA && r.diff > 0)) add('weakness', tr('Does not significantly beat the non-personalised MostPop baseline', '沒有顯著勝過非個人化的 MostPop 基準'), `NDCG@20 ${f4(r.a)} vs ${f4(r.b)} (${pct(r.rel)}, ${fmtP(r.pAdj)})`);
   }
   // 3. popularity bias (Abdollahpouri et al. 2019 metrics)
-  const pb = compareMany(A, [B], ['APLT@20', 'ARP@20', 'Novelty@20'], test);
+  const pb = rowsFor(B, ['APLT@20', 'ARP@20', 'Novelty@20']);
   const aplt = pb.find(r => r.metric === 'APLT@20'), arp = pb.find(r => r.metric === 'ARP@20'), nov = pb.find(r => r.metric === 'Novelty@20');
   const truth = track.truthTailShare;
   const tailTxt = tr(`APLT@20 ${aplt.a.toFixed(3)} vs ${aplt.b.toFixed(3)} for ${B.name} (${fmtP(aplt.pAdj)}); ARP@20 ${arp.a.toFixed(0)} vs ${arp.b.toFixed(0)} (${fmtP(arp.pAdj)})`,

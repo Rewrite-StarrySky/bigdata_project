@@ -145,7 +145,7 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
     <ol class="steps">
       <li>Download <b>ml-1m.zip</b> from <a href="https://grouplens.org/datasets/movielens/1m/" target="_blank" rel="noopener">GroupLens · MovieLens 1M</a>. The licence does not allow redistribution, so RecLab cannot ship the file: everyone downloads it from GroupLens.</li>
       <li>Keep the zip as it is. You can drop the zip itself, or the <code>ratings.dat</code> inside it.</li>
-      <li>Other accepted inputs: MovieLens-100K <code>u.data</code>, MovieLens <code>ratings.csv</code>, any CSV/TSV with a header naming a user column (<code>user</code>, <code>user_id</code>, <code>userId</code> …), an item column (<code>item</code>, <code>item_id</code>, <code>movieId</code>, <code>product_id</code>, <code>asin</code> …) and a time column (<code>timestamp</code>, <code>time</code>, <code>date</code> …), or a pre-split <code>train.csv</code> + <code>valid.csv</code> + <code>test.csv</code> with header <code>user,item,ts</code>.</li>
+      <li>Other accepted inputs: MovieLens-100K <code>u.data</code>, MovieLens <code>ratings.csv</code>, any CSV/TSV with a header naming a user column (<code>user</code>, <code>user_id</code>, <code>userId</code> …), an item column (<code>item</code>, <code>item_id</code>, <code>movieId</code>, <code>product_id</code>, <code>asin</code> …) and a time column (<code>timestamp</code>, <code>time</code>, <code>date</code> …), or a pre-split <code>train.csv</code> + <code>valid.csv</code> + <code>test.csv</code> with header <code>user,item,ts</code>. To see item titles in the Inspector with pre-split files, add a CSV whose name ends in <code>titles.csv</code> (columns <code>item,title</code>, ids as in the split files).</li>
     </ol>
   </div>
 
@@ -246,7 +246,7 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
     <ol class="steps">
       <li>從 <a href="https://grouplens.org/datasets/movielens/1m/" target="_blank" rel="noopener">GroupLens · MovieLens 1M</a> 下載 <b>ml-1m.zip</b>。授權不允許再散布，所以 RecLab 不能附上檔案，每個人都要自己從 GroupLens 下載。</li>
       <li>zip 檔不用解壓縮。可以直接拖入 zip，也可以拖入裡面的 <code>ratings.dat</code>。</li>
-      <li>其他可接受的輸入：MovieLens-100K 的 <code>u.data</code>、MovieLens 的 <code>ratings.csv</code>、任何標題列有使用者欄（<code>user</code>、<code>user_id</code>、<code>userId</code> …）、品項欄（<code>item</code>、<code>item_id</code>、<code>movieId</code>、<code>product_id</code>、<code>asin</code> …）與時間欄（<code>timestamp</code>、<code>time</code>、<code>date</code> …）的 CSV/TSV，或是已切分好、標題列為 <code>user,item,ts</code> 的 <code>train.csv</code> + <code>valid.csv</code> + <code>test.csv</code>。</li>
+      <li>其他可接受的輸入：MovieLens-100K 的 <code>u.data</code>、MovieLens 的 <code>ratings.csv</code>、任何標題列有使用者欄（<code>user</code>、<code>user_id</code>、<code>userId</code> …）、品項欄（<code>item</code>、<code>item_id</code>、<code>movieId</code>、<code>product_id</code>、<code>asin</code> …）與時間欄（<code>timestamp</code>、<code>time</code>、<code>date</code> …）的 CSV/TSV，或是已切分好、標題列為 <code>user,item,ts</code> 的 <code>train.csv</code> + <code>valid.csv</code> + <code>test.csv</code>。使用切分檔時，若想在逐使用者檢視看到片名，可以一起放入檔名結尾為 <code>titles.csv</code> 的檔案（欄位 <code>item,title</code>，ID 和切分檔相同）。</li>
     </ol>
   </div>
 
@@ -370,9 +370,10 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
         <label>Algorithm <select id="a_algo"></select></label>
         <div id="a_params" class="params"></div>
         <label>Re-rank <select id="a_rr"><option value="">none</option><option value="xquad-binary">xQuAD (binary)</option><option value="xquad-smooth">xQuAD (smooth)</option></select></label>
-        <label>λ (re-rank) <input id="a_lam" type="number" value="0.5" min="0" max="1" step="0.05"></label>
+        <label>λ (re-rank) <input id="a_lam" type="number" value="0.9" min="0" max="1" step="0.05"></label>
         <button class="primary" id="a_go" disabled>Run</button>
       </div>
+      <p class="hint" id="a_eta"></p>
       <div id="a_card"></div>
       <div id="a_out"></div>
     </div>

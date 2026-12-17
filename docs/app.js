@@ -27,6 +27,7 @@ const LEG = () => [[KIND.base, C.grey], [tr('re-ranked', '重排序'), C.s3], [K
 const CI = () => tr('95% CI', '95% 信賴區間');
 const mdef = m => tr(METRICS[m].def, METRIC_ZH[m] || METRICS[m].def);
 const PHASE = p => tr(p, { fit: '擬合', recommend: '產生推薦', score: '評分' }[p] || p);
+const SLOW = new Set(['ials', 'ease']);
 const vis = sel => [...document.querySelectorAll(sel)].find(e => e.getClientRects().length) || null;
 
 const S = { index: [], trackId: null, track: null, tracks: new Map(), data: null, my: [], session: new Set(), mode: 'front', tab: 'overview',
@@ -377,6 +378,10 @@ function renderAlgoForm() {
   const vals = { ...defaults(A.params), ...(ref?.params || {}), ...typed }; S.formKey = key;
   $('#a_params').innerHTML = A.params.map(p => `<label>${p.key} <input data-p="${p.key}" type="number" step="any" value="${vals[p.key]}"></label>`).join('') +
     (ref ? `<div class="hint">${tr('prefilled with the values tuned on valid for this track', '已預填這個評測軌在驗證集上調好的值')}</div>` : '');
+  // how long to expect: the last run of this algorithm in this browser, else a note for the algorithms that train a model
+  const last = S.my.filter(r => r.track === trackKey() && r.algo === id && r.fitSec != null).reduce((x, r) => (!x || r.created > x.created ? r : x), null);
+  $('#a_eta').innerHTML = last ? tr(`Last time in this browser: training took ${last.fitSec.toFixed(1)} s.`, `上次在這個瀏覽器：訓練花了 ${last.fitSec.toFixed(1)} 秒。`)
+    : SLOW.has(id) ? tr('Trains a model in your browser: on MovieLens-1M this can take tens of seconds, depending on your computer. The remaining time is shown while it runs.', '會在你的瀏覽器裡訓練模型：在 MovieLens-1M 上可能需要數十秒，視電腦而定。執行時會顯示預估剩餘時間。') : '';
   const c = cardFor(id, A.card);
   $('#a_card').innerHTML = `<details open class="card2"><summary>${tr(`About ${esc(A.name)}`, `關於 ${esc(A.name)}`)}</summary><p>${esc(c.idea)}</p><p class="note">${esc(c.role)}</p>
     <p><b>${tr('By design, strengths:', '設計上的優點：')}</b> ${c.strengths.map(esc).join(tr('; ', '；'))}${tr('.', '。')}<br><b>${tr('By design, weaknesses:', '設計上的弱點：')}</b> ${c.weaknesses.map(esc).join(tr('; ', '；'))}${tr('.', '。')}<br><b>${tr('Cost:', '計算成本：')}</b> ${esc(c.cost)}</p>
@@ -391,10 +396,16 @@ async function runBuiltin() {
   const runId = `local:${algo}${rr ? '+' + rr + '@' + lam : ''}:${Date.now().toString(36)}`;
   S.busy = true; S.outA = null; $('#a_go').disabled = $('#s_go').disabled = true; $('#a_out').innerHTML = `<div class="progress"><div></div></div><p class="note" id="a_phase">${tr('starting…', '啟動中…')}</p>`;
   try {
-    const r = await call({ type: 'run', spec, runId }, p => { const ph = $('#a_phase'), bar = $('#a_out .progress div'); if (!ph || !bar) return; ph.textContent = `${PHASE(p.phase)} ${(100 * p.f).toFixed(0)}%`; bar.style.width = `${p.phase === 'fit' ? 70 * p.f : 70 + 30 * p.f}%`; });
+    const t0 = { fit: performance.now() };   // remaining time of the current phase, from its own pace so far
+    const r = await call({ type: 'run', spec, runId }, p => {
+      t0[p.phase] ??= performance.now();
+      const ph = $('#a_phase'), bar = $('#a_out .progress div'); if (!ph || !bar) return;
+      const el = (performance.now() - t0[p.phase]) / 1000, left = p.f > 0.02 && el > 2 ? el * (1 - p.f) / p.f : null;
+      ph.textContent = `${PHASE(p.phase)} ${(100 * p.f).toFixed(0)}%` + (left != null && p.f < 1 ? tr(` · about ${Math.max(1, Math.round(left))} s left`, ` · 約剩 ${Math.max(1, Math.round(left))} 秒`) : '');
+      bar.style.width = `${p.phase === 'fit' ? 70 * p.f : 70 + 30 * p.f}%`; });
     const run = { id: runId, name: `${A.name}${rr ? ` + ${RERANKERS[rr].name} λ=${lam}` : ''}${tr(' (yours)', '（你的）')}`, kind: rr ? 'rerank' : 'base', local: true, algo, params, rerank: spec.rerank,
       track: dataTrack(), created: new Date().toISOString(), source: 'built-in algorithm run in this browser', ...r };
-    await addRun(run); S.session.add(runId); S.inSel?.add(runId);
+    await addRun(run); S.session.add(runId); S.inSel?.add(runId); renderAlgoForm();
     S.outA = () => `<p class="pos">${tr('Done:', '完成：')} NDCG@20 ${fmt('N', r.agg['NDCG@20'])} · APLT@20 ${fmt('A', r.agg['APLT@20'])} · ${tr('training', '訓練')} ${r.fitSec.toFixed(1)} s · ${r.msPerUser.toFixed(2)} ms/${tr('user', '使用者')}</p><button data-report="${runId}">${tr('Open report →', '開啟報表 →')}</button>`;
     $('#a_out').innerHTML = S.outA();
   } catch (e) { S.outA = () => `<p class="err">${esc(trMsg(e.message))}</p>`; $('#a_out').innerHTML = S.outA(); }
@@ -440,11 +451,12 @@ function renderReport() {
   if (!A) { S.lastReport = null; $('#rp_body').innerHTML = `<div class="callout"><b>${tr('No runs on this track yet.', '這個評測軌還沒有任何執行。')}</b> ${tr('Run a built-in baseline or upload your lists first.', '請先執行內建基準方法或上傳你的清單。')} <button class="primary" data-go="back:run">${tr('Go to 2 · Run / submit', '前往 2 · 執行／提交')}</button></div>`; return; }
   const test = $('#rp_test').value, refs = runsHere(false).filter(r => r.id !== A.id);
   const platform = (t.runs || []).filter(r => r.kind !== 'case' && r.id !== A.id);   // prefer the platform's tuned baselines
-  const as = assess(A, platform.length ? platform : refs, t, test, tr, T), B = as.baseline;
-  const card = A.algo && ALGOS[A.algo]?.card && cardFor(A.algo, ALGOS[A.algo].card);
+  // one Holm family for the whole report: the comparison table below, which the strengths and weaknesses list reads
   const others = refs.filter(r => r.kind === 'base' || r.kind === 'rerank').sort((a, b) => b.agg['NDCG@20'] - a.agg['NDCG@20']);
   const cmpMetrics = ['NDCG@20', 'Recall@20', 'MRR@20', 'APLT@20', 'ARP@20', 'Novelty@20'];
   const cmp = compareMany(A, others, cmpMetrics, test);
+  const as = assess(A, platform.length ? platform : refs, t, test, tr, T, cmp), B = as.baseline;
+  const card = A.algo && ALGOS[A.algo]?.card && cardFor(A.algo, ALGOS[A.algo].card);
   S.lastReport = { A, as, cmp, t };
   // tiles: value, CI, and the difference to the strongest baseline
   const tiles = ['NDCG@20', 'Recall@20', 'MRR@20', 'APLT@20', 'Coverage@20', 'Novelty@20'].map(m => { const v = A.agg[m], c = A.perUser[m] ? ci(A.perUser[m]) : null, mm = m.split('@')[0];
@@ -458,7 +470,7 @@ function renderReport() {
     const r = cmp.find(x => x.against === o && x.metric === m); if (!r) return '<td>—</td>';
     const good = (METRICS[m.split('@')[0]].higher ? r.diff > 0 : r.diff < 0), sig = r.pAdj < ALPHA, bg = heat(r.rel, good, sig), dark = sig && Math.abs(r.rel) > 0.12;
     return `<td class="heat" style="background:${bg};color:${dark ? '#fff' : 'inherit'}" title="${fmtP(r.pAdj)} (Holm)">${pct(r.rel)}${sig ? ' *' : ''}</td>`; }).join('')}</tr>`).join('')}</table></div>
-    <p class="foot">${tr(`Relative difference of the mean (this run vs the row), ${test === 't' ? 'paired t-test' : 'Wilcoxon signed-rank'} over ${t.evalUsers.toLocaleString()} users, Holm correction over all ${cmp.length} comparisons. Hover a cell for the adjusted p-value. Correcting over every comparison together is stricter than the strengths and weaknesses list (3 metrics against one baseline), so a difference can be significant there and faint here.`, `平均值的相對差異（本執行 vs 該列），對 ${t.evalUsers.toLocaleString()} 位使用者做${test === 't' ? '成對 t 檢定' : ' Wilcoxon 符號等級檢定'}，並對全部 ${cmp.length} 個比較做 Holm 校正。滑鼠移到格子上可看校正後的 p 值。一起校正全部比較比「實測優勢與弱點」（只對一個基準方法的 3 個指標校正）更嚴格，所以同一個差異可能在那裡算顯著、在本表顯示為淡色。`)}</p>`;
+    <p class="foot">${tr(`Relative difference of the mean (this run vs the row), ${test === 't' ? 'paired t-test' : 'Wilcoxon signed-rank'} over ${t.evalUsers.toLocaleString()} users, Holm correction over all ${cmp.length} comparisons. Hover a cell for the adjusted p-value. The strengths and weaknesses list above uses these same adjusted p-values.`, `平均值的相對差異（本執行 vs 該列），對 ${t.evalUsers.toLocaleString()} 位使用者做${test === 't' ? '成對 t 檢定' : ' Wilcoxon 符號等級檢定'}，並對全部 ${cmp.length} 個比較做 Holm 校正。滑鼠移到格子上可看校正後的 p 值。上方「實測優勢與弱點」用的就是這些校正後的 p 值。`)}</p>`;
   // trade-off
   const { pts, front, note: scNote } = scatterPts(runsHere(true), 20, { self: A.id });
   const pair = [A, ...(B ? [B] : [])], pairColors = [C.s1, C.grey];
@@ -550,7 +562,8 @@ async function renderInspector() {
     ${sel.map(id => { const r = findRun(id), l = v.lists[id] || [], h = l.filter(i => i.hit).length;
       return `<h4>${esc(r.name)} · top 20 · ${tr(`${h} hit${h === 1 ? '' : 's'}`, `命中 ${h} 個`)} · NDCG@20 ${fmt('N', r.perUser['NDCG@20'][S.inRow])}</h4><div class="items">${l.map(item).join('')}</div>`; }).join('')}
     <h4>${tr('Profile (first 40 training items)', '使用者歷史（前 40 個訓練品項）')}</h4><div class="items">${v.profile.map(item).join('')}</div>
-    <p class="foot">${tr("Green outline = in the user's test interactions · blue = long-tail item · grey = short-head item.", '綠框 = 使用者測試期間實際互動的品項 · 藍色 = 長尾品項 · 灰色 = 熱門頭部品項。')}</p>`;
+    <p class="foot">${tr("Green outline = in the user's test interactions · blue = long-tail item · grey = short-head item.", '綠框 = 使用者測試期間實際互動的品項 · 藍色 = 長尾品項 · 灰色 = 熱門頭部品項。')}${S.data.hasNames ? '' : ' ' + tr('Items show their ids as in your files. For titles, load the raw MovieLens zip (it includes movies.dat), or add a CSV whose name ends in titles.csv (columns item,title, ids as in your files) to the split files.',
+      '品項以你檔案裡的 ID 顯示。要顯示片名，可以載入 MovieLens 原始 zip（內含 movies.dat），或在切分檔旁一起放入檔名結尾為 titles.csv 的檔案（欄位 item,title，ID 和你的檔案相同）。')}</p>`;
 }
 
 // ------------------------------------------------------------------------------------------------ case study
@@ -573,7 +586,7 @@ async function renderCase() {
     runs.map(r => `${r.mf_reg ? 'L2' : tr('no reg', '無正則化')} · s${r.seed}`), { yFmt: v => v.toFixed(3), w: 600, h: 220, yLabel: 'MRR@10' });
   $('#tmalltable').innerHTML = `<table class="t"><tr><th>${tr('MF setting', 'MF 設定')}</th><th>seed</th><th>MF</th><th>DDC</th><th>${tr('change', '變化')}</th></tr>${runs.map(r =>
     `<tr><td>${r.mf_reg ? tr('L2 reg ', 'L2 正則化 ') + r.mf_reg : tr('no reg (paper)', '無正則化（論文設定）')}</td><td>${r.seed}</td><td>${r.mf_mrr10.toFixed(4)}</td><td>${r.ddc_mrr10.toFixed(4)}</td><td class="${r.change >= 0 ? 'pos' : 'neg'}">${pct(r.change)}</td></tr>`).join('')}</table>
-    <p class="foot">${esc(EV.tmall.metric)}. ${S.split === 'random' ? tr('Only seed 2020 was run with the random split. The DDC paper reports about +13%.', '隨機切分只跑了 seed 2020。DDC 論文報告約 +13%。') : tr('Mean over the 3 seeds: ', '3 個 seed 的平均：') + [0, 0.001].map(reg => {
+    <p class="foot">${esc(T(EV.tmall.metric))}${tr('. ', '。')}${S.split === 'random' ? tr('Only seed 2020 was run with the random split. The DDC paper reports about +13%.', '隨機切分只跑了 seed 2020。DDC 論文報告約 +13%。') : tr('Mean over the 3 seeds: ', '3 個 seed 的平均：') + [0, 0.001].map(reg => {
       const c = runs.filter(r => r.mf_reg === reg).map(r => r.change); return `${reg ? tr('L2 reg', 'L2 正則化') : tr('no reg', '無正則化')} ${pct(mean(c))}`; }).join(tr(', ', '，')) + tr('.', '。')}</p>`;
   const F = EV.tables.final, key = Object.keys(F).find(k => (ds === 'ml1m') === /MovieLens/.test(k));
   $('#finaltable').innerHTML = `<p class="sub">${esc(key)} · ${tr('source', '來源')} results/final.md</p><div class="tablewrap">` + mdTable(F[key]) + '</div>';

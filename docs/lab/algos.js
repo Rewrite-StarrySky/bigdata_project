@@ -11,8 +11,9 @@ function randn(rnd) { let u = 0, v = 0; while (u === 0) u = rnd(); v = rnd(); re
 function itemUsers(ctx) { return csr(ctx.nItems, ctx.fit.i, ctx.fit.u); }
 
 /** Cholesky factorisation in place (lower triangle, row-major n x n). Returns false if not positive definite. */
-function cholesky(A, n) {
+function cholesky(A, n, progress = null) {
   for (let j = 0; j < n; j++) {
+    if (progress && j % 100 === 0) { const x = j / n; progress(x * x * (3 - 2 * x)); }   // share of the work done by column j
     let d = A[j * n + j];
     for (let k = 0; k < j; k++) d -= A[j * n + k] * A[j * n + k];
     if (d <= 0) return false;
@@ -29,6 +30,32 @@ function cholesky(A, n) {
 function cholSolve(L, n, b, x) {  // L L^T x = b
   for (let i = 0; i < n; i++) { let s = b[i]; for (let k = 0; k < i; k++) s -= L[i * n + k] * x[k]; x[i] = s / L[i * n + i]; }
   for (let i = n - 1; i >= 0; i--) { let s = x[i]; for (let k = i + 1; k < n; k++) s -= L[k * n + i] * x[k]; x[i] = s / L[i * n + i]; }
+}
+
+/** Gram matrix GᵀG (lower triangle) of a row-major n x d matrix. */
+export function gram(G, d) {
+  const GtG = new Float64Array(d * d);
+  for (let r = 0; r < G.length / d; r++) { const o = r * d; for (let a = 0; a < d; a++) { const ga = G[o + a]; if (!ga) continue; for (let c = 0; c <= a; c++) GtG[a * d + c] += ga * G[o + c]; } }
+  return GtG;
+}
+/** iALS half-step for rows f0..f1-1 of F given fixed G: (GᵀG + α·Σ g gᵀ + reg·I) f = (1+α)·Σ g over the row's items.
+ * F holds row f at (f - off)·d; a row whose system is not positive definite keeps its previous value.
+ * The sequential fit and the browser's parallel fit both call this, so their results are identical. */
+export function ialsRows(G, GtG, rows, f0, f1, d, alpha, reg, F, off) {
+  const A = new Float64Array(d * d), b = new Float64Array(d), x = new Float64Array(d);
+  for (let f = f0; f < f1; f++) {
+    const its = rows.row(f);
+    A.set(GtG); b.fill(0);
+    for (const g of its) { const o = g * d; for (let a = 0; a < d; a++) { const ga = G[o + a]; b[a] += (1 + alpha) * ga; const s = alpha * ga; for (let c = 0; c <= a; c++) A[a * d + c] += s * G[o + c]; } }
+    for (let a = 0; a < d; a++) { A[a * d + a] += reg; for (let c = a + 1; c < d; c++) A[a * d + c] = A[c * d + a]; }
+    if (!cholesky(A, d)) continue;
+    cholSolve(A, d, b, x); F.set(x, (f - off) * d);
+  }
+}
+function ialsInit(ctx, p) {
+  const d = p.factors, rnd = mulberry32(p.seed + 7);
+  const X = Float64Array.from({ length: ctx.nUsers * d }, () => 0.01 * randn(rnd)), Y = Float64Array.from({ length: ctx.nItems * d }, () => 0.01 * randn(rnd));
+  return { X, Y, d, ui: ctx.seen, iu: itemUsers(ctx) };
 }
 
 // ------------------------------------------------------------------------------------------------ algorithms
@@ -114,22 +141,20 @@ export const ALGOS = {
       refs: ['Hu, Koren & Volinsky, Collaborative filtering for implicit feedback datasets, ICDM 2008',
         'Rendle et al., Revisiting the performance of iALS on item recommendation benchmarks, RecSys 2022'] },
     fit: (ctx, p, progress) => {
-      const d = p.factors, nu = ctx.nUsers, ni = ctx.nItems, rnd = mulberry32(p.seed + 7);
-      const X = Float64Array.from({ length: nu * d }, () => 0.01 * randn(rnd)), Y = Float64Array.from({ length: ni * d }, () => 0.01 * randn(rnd));
-      const ui = ctx.seen, iu = itemUsers(ctx), A = new Float64Array(d * d), b = new Float64Array(d), x = new Float64Array(d);
-      const half = (F, G, rows, nF) => {      // solve rows of F given fixed G
-        const GtG = new Float64Array(d * d);
-        for (let r = 0; r < G.length / d; r++) { const o = r * d; for (let a = 0; a < d; a++) { const ga = G[o + a]; if (!ga) continue; for (let c = 0; c <= a; c++) GtG[a * d + c] += ga * G[o + c]; } }
-        for (let f = 0; f < nF; f++) {
-          const its = rows.row(f);
-          A.set(GtG); b.fill(0);
-          for (const g of its) { const o = g * d; for (let a = 0; a < d; a++) { const ga = G[o + a]; b[a] += (1 + p.alpha) * ga; const s = p.alpha * ga; for (let c = 0; c <= a; c++) A[a * d + c] += s * G[o + c]; } }
-          for (let a = 0; a < d; a++) { A[a * d + a] += p.reg; for (let c = a + 1; c < d; c++) A[a * d + c] = A[c * d + a]; }
-          if (!cholesky(A, d)) continue;
-          cholSolve(A, d, b, x); F.set(x, f * d);
-        }
-      };
-      for (let it = 0; it < p.iters; it++) { half(X, Y, ui, nu); half(Y, X, iu, ni); if (progress) progress((it + 1) / p.iters); }
+      const { X, Y, d, ui, iu } = ialsInit(ctx, p);
+      const half = (F, G, rows, nF) => ialsRows(G, gram(G, d), rows, 0, nF, d, p.alpha, p.reg, F, 0);
+      for (let it = 0; it < p.iters; it++) { half(X, Y, ui, ctx.nUsers); half(Y, X, iu, ctx.nItems); if (progress) progress((it + 1) / p.iters); }
+      return { X, Y, d };
+    },
+    /** the same computation with the rows of each half-step spread over a pool of workers (see lab/pool.js) */
+    fitPar: async (ctx, p, progress, pool) => {
+      const { X, Y, d, ui, iu } = ialsInit(ctx, p);
+      pool.setRows({ ui, iu });
+      for (let it = 0; it < p.iters; it++) {
+        await pool.ialsHalf(X, Y, 'ui', ctx.nUsers, gram(Y, d), d, p);
+        await pool.ialsHalf(Y, X, 'iu', ctx.nItems, gram(X, d), d, p);
+        if (progress) progress((it + 1) / p.iters);
+      }
       return { X, Y, d };
     },
     score: (m, u, out) => {
@@ -152,11 +177,26 @@ export const ALGOS = {
       const ui = ctx.seen, G = new Float64Array(n * n);
       for (let u = 0; u < ctx.nUsers; u++) { const r = ui.row(u); for (let a = 0; a < r.length; a++) { const ra = r[a] * n; for (let c = 0; c <= a; c++) G[ra + r[c]]++; } }
       for (let a = 0; a < n; a++) { G[a * n + a] += p.lambda; for (let c = a + 1; c < n; c++) G[a * n + c] = G[c * n + a]; }
-      if (progress) progress(0.1);
-      if (!cholesky(G, n)) throw new Error('EASE: Gram matrix not positive definite');
-      // P = (L L^T)^-1 column by column
-      const P = new Float32Array(n * n), e = new Float64Array(n), x = new Float64Array(n);
-      for (let c = 0; c < n; c++) { e.fill(0); e[c] = 1; cholSolve(G, n, e, x); for (let r = 0; r < n; r++) P[r * n + c] = x[r]; if (progress && c % 200 === 0) progress(0.1 + 0.9 * c / n); }
+      // progress follows the work: the factorisation, the triangular solves and the product each take about n³/6 steps
+      const cube = x => 1 - (1 - x) ** 3;
+      if (progress) progress(0.02);
+      if (!cholesky(G, n, progress && (f => progress(0.02 + 0.33 * f)))) throw new Error('EASE: Gram matrix not positive definite');
+      // P = (L Lᵀ)⁻¹ = Mᵀ M with M = L⁻¹. Row c of Mᵀ (column c of M) solves L m = e_c and is zero before c, so it is
+      // written over the upper triangle of G, which the Cholesky factor (lower triangle) does not use; row c of L is
+      // only needed up to that solve. Every loop then reads memory contiguously.
+      const m = G;
+      for (let c = 0; c < n; c++) {
+        const rc = c * n;
+        m[rc + c] = 1 / G[rc + c];
+        for (let i = c + 1; i < n; i++) { const ri = i * n; let s = 0; for (let k = c; k < i; k++) s -= G[ri + k] * m[rc + k]; m[rc + i] = s / G[ri + i]; }
+        if (progress && c % 100 === 0) progress(0.35 + 0.325 * cube(c / n));
+      }
+      const P = new Float32Array(n * n);
+      for (let r = 0; r < n; r++) {
+        const rr = r * n;
+        for (let c = r; c < n; c++) { const rc = c * n; let s = 0; for (let k = c; k < n; k++) s += m[rr + k] * m[rc + k]; P[rr + c] = P[rc + r] = s; }
+        if (progress && r % 100 === 0) progress(0.675 + 0.325 * cube(r / n));
+      }
       const diag = Float64Array.from({ length: n }, (_, i) => P[i * n + i]);
       for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) P[r * n + c] = r === c ? 0 : -P[r * n + c] / diag[c];
       return { B: P, n, seen: ui };
@@ -165,20 +205,24 @@ export const ALGOS = {
   },
 };
 
+// λ is a trade-off, so reference runs report several values instead of tuning it on accuracy (which would always pick the
+// smallest change). The candidate pool has to contain long-tail items at all: on MovieLens-1M an iALS top-100 holds none
+// on average and a top-1,000 about 190 per user, so the pool is 1,000 (pool·K per user stays small).
+const XQ_PARAMS = [{ key: 'lambda', default: 0.9, grid: [0.5, 0.75, 0.9] }, { key: 'pool', default: 1000, grid: [1000] }];
 export const RERANKERS = {
   'xquad-binary': {
-    name: 'xQuAD (binary)', params: [{ key: 'lambda', default: 0.5, grid: [0.25, 0.5] }, { key: 'pool', default: 100, grid: [100] }],
-    card: { idea: 'Re-ranks the top-100 of any model, adding a bonus for long-tail items until the list contains one; the bonus is weighted by the user\'s own share of long-tail items.',
+    name: 'xQuAD (binary)', params: XQ_PARAMS,
+    card: { idea: 'Re-ranks the top-1,000 candidates of any model, adding a bonus for long-tail items until the list contains one; the bonus is weighted by the user\'s own share of long-tail items.',
       role: 'Post-processing popularity-bias mitigation that works on top of any recommender.',
-      strengths: ['Model-agnostic', 'Personalised to each user\'s long-tail tolerance'], weaknesses: ['Minimal change: stops after one long-tail item', 'Costs some accuracy'],
+      strengths: ['Model-agnostic', 'Personalised to each user\'s long-tail tolerance'], weaknesses: ['Minimal change: stops after one long-tail item', 'Costs some accuracy', 'When users\' profiles hold few long-tail items, only λ close to 1 changes the lists'],
       cost: 'O(pool·K) per user', refs: ['Abdollahpouri, Burke & Mobasher, Managing popularity bias in recommender systems with personalized re-ranking, FLAIRS 2019',
         'Santos, Macdonald & Ounis, Exploiting query reformulations for web search result diversification, WWW 2010'] },
   },
   'xquad-smooth': {
-    name: 'xQuAD (smooth)', params: [{ key: 'lambda', default: 0.5, grid: [0.25, 0.5] }, { key: 'pool', default: 100, grid: [100] }],
+    name: 'xQuAD (smooth)', params: XQ_PARAMS,
     card: { idea: 'As binary xQuAD, but the bonus shrinks smoothly with the share of each category (short head / long tail) already in the list.',
       role: 'Post-processing popularity-bias mitigation that works on top of any recommender.',
-      strengths: ['Model-agnostic', 'Promotes several long-tail items, personalised to the user'], weaknesses: ['Costs some accuracy; λ sets the trade-off'],
+      strengths: ['Model-agnostic', 'Promotes several long-tail items, personalised to the user'], weaknesses: ['Costs some accuracy; λ sets the trade-off', 'When users\' profiles hold few long-tail items, only λ close to 1 changes the lists'],
       cost: 'O(pool·K) per user', refs: ['Abdollahpouri, Burke & Mobasher, FLAIRS 2019 (Eq. 4, "Smooth xQuAD")'] },
   },
 };
@@ -188,7 +232,18 @@ export const RERANKERS = {
 export function run(ctx, spec, L = 50, progress = null) {
   const A = ALGOS[spec.algo], t0 = performance.now();
   const model = A.fit(ctx, { ...defaults(A.params), ...spec.params }, progress && (f => progress('fit', f)));
-  const fitMs = performance.now() - t0, t1 = performance.now();
+  return recommend(ctx, spec, A, model, L, progress, performance.now() - t0);
+}
+/** as run(), but an algorithm with fitPar trains on the worker pool (identical results, less waiting) */
+export async function runAsync(ctx, spec, L = 50, progress = null, pool = null) {
+  const A = ALGOS[spec.algo];
+  if (!pool || !A.fitPar) return run(ctx, spec, L, progress);
+  const t0 = performance.now();
+  const model = await A.fitPar(ctx, { ...defaults(A.params), ...spec.params }, progress && (f => progress('fit', f)), pool);
+  return recommend(ctx, spec, A, model, L, progress, performance.now() - t0);
+}
+function recommend(ctx, spec, A, model, L, progress, fitMs) {
+  const t1 = performance.now();
   const users = ctx.users, lists = new Int32Array(users.length * L).fill(-1), sc = new Float64Array(ctx.nItems);
   const R = spec.rerank && RERANKERS[spec.rerank.id], rp = R && { ...defaults(R.params), ...spec.rerank.params };
   const pool = R ? rp.pool : L;

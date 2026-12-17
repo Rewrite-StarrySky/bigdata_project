@@ -64,7 +64,8 @@ Case study page.
 Random, MostPop, RecentPop, ItemKNN (cosine with shrink), iALS (Hu et al. 2008), EASE (Steck 2019; up to 5,000 items),
 and the xQuAD popularity re-ranker, binary and smooth (Abdollahpouri et al. 2019), on top of the best personalised
 baseline. Reference runs are tuned on valid by NDCG@20 over the grids in `docs/lab/algos.js`; the chosen values and
-every grid point's valid score are stored in `docs/data/tracks/<track>/track.json`.
+every grid point's valid score are stored in `docs/data/tracks/<track>/track.json`. The re-rankers take the top 1,000
+candidates and are reported at λ = 0.5, 0.75 and 0.9: λ is a trade-off, not tuned on accuracy.
 
 ## Python helper: `reclab.py`
 

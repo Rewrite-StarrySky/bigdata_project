@@ -15,6 +15,7 @@ export const tr = (en, zh) => (lang === 'zh' ? zh : en);
 export const T = s => (lang === 'zh' ? ZH[s] ?? s : s);
 
 export const ZH = {
+  'MRR@10, test set, dataset tmall-buy-merged (10-core, 80/10/10, full ranking)': 'MRR@10，測試集，資料集 tmall-buy-merged（10-core、80/10/10 切分、全排序）',
   'built-in algorithm run in this browser': '在這個瀏覽器中執行的內建演算法',
   'submitted lists, declared tuned on valid only': '提交的清單，聲明只在驗證集上調參',
   'submitted lists, tuning not declared': '提交的清單，未聲明調參方式',
@@ -117,10 +118,10 @@ export const CARD_ZH = {
   ease: { idea: '以封閉解學出的線性品項–品項模型 B：最小化 ||X − XB||² + λ||B||²，且 diag(B)=0；B = −P/diag(P)，P = (XᵀX + λI)⁻¹。',
     role: '強而簡單的基準；在 top-N 評測上常追平甚至勝過深度模型。', strengths: ['封閉解，不需抽樣或 epoch', '能捕捉品項間的負相關'],
     weaknesses: ['需要稠密的 |I|×|I| 反矩陣：時間 O(|I|³)、記憶體 O(|I|²)（只在 5,000 個品項以內提供）', '不隨時間變化'], cost: 'O(|I|³)' },
-  'xquad-binary': { idea: '重排任一模型的前 100 名，對長尾品項加分，直到清單中出現一個長尾品項為止；加分依使用者自己的長尾比例加權。',
-    role: '後處理式的熱門度偏差緩解，可疊在任何推薦器上。', strengths: ['與模型無關', '依每位使用者對長尾的接受度個人化'], weaknesses: ['改動很小：出現一個長尾品項就停', '會犧牲一些準確度'], cost: '每位使用者 O(pool·K)' },
+  'xquad-binary': { idea: '重排任一模型的前 1,000 個候選，對長尾品項加分，直到清單中出現一個長尾品項為止；加分依使用者自己的長尾比例加權。',
+    role: '後處理式的熱門度偏差緩解，可疊在任何推薦器上。', strengths: ['與模型無關', '依每位使用者對長尾的接受度個人化'], weaknesses: ['改動很小：出現一個長尾品項就停', '會犧牲一些準確度', '使用者歷史裡長尾品項很少時，λ 要接近 1 才會改變清單'], cost: '每位使用者 O(pool·K)' },
   'xquad-smooth': { idea: '和 binary xQuAD 相同，但加分會隨清單中各類別（熱門頭部／長尾）已有的比例平滑遞減。',
-    role: '後處理式的熱門度偏差緩解，可疊在任何推薦器上。', strengths: ['與模型無關', '可推薦多個長尾品項，並依使用者個人化'], weaknesses: ['會犧牲一些準確度；λ 決定取捨'], cost: '每位使用者 O(pool·K)' },
+    role: '後處理式的熱門度偏差緩解，可疊在任何推薦器上。', strengths: ['與模型無關', '可推薦多個長尾品項，並依使用者個人化'], weaknesses: ['會犧牲一些準確度；λ 決定取捨', '使用者歷史裡長尾品項很少時，λ 要接近 1 才會改變清單'], cost: '每位使用者 O(pool·K)' },
 };
 export const cardFor = (id, card) => (lang === 'zh' && CARD_ZH[id] ? { ...card, ...CARD_ZH[id] } : card);
 
