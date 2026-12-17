@@ -283,8 +283,7 @@ function renderLeaderboard() {
   const t = S.track; if (!t) return;
   const K = $('#lbk').value, cols = COLS[$('#lbcols').value].map(m => `${m}@${K}`), showCase = $('#lbcase').checked;
   const runs = runsHere().filter(r => showCase || r.kind !== 'case');
-  const key = cols.includes(S.sort.key) ? S.sort.key : `NDCG@${K}`, dir = METRICS[key.split('@')[0]].higher ? -1 : 1;
-  void dir;
+  const sm = S.sort.key.split('@')[0], key = cols.includes(`${sm}@${K}`) ? `${sm}@${K}` : `NDCG@${K}`;   // changing K keeps the metric
   runs.sort((a, b) => ((b.agg[key] ?? -Infinity) - (a.agg[key] ?? -Infinity)) * (METRICS[key.split('@')[0]].higher ? 1 : -1) * (S.sort.dir === -1 ? 1 : -1));
   $('#lblead').innerHTML = t.custom ? tr('Your loaded data: only your own runs are listed.', '你載入的資料：只列出你自己的執行。') :
     tr(`${esc(t.dataset)} · ${PROTO[t.protocol]} · ${t.evalUsers.toLocaleString()} test users · full ranking over ${t.stats.items.toLocaleString()} items. Baselines tuned on valid (${esc(t.selection)}).`,
@@ -614,7 +613,10 @@ document.addEventListener('click', async e => {
   const dl = e.target.closest('[data-del]'); if (dl) { await deleteRun(dl.dataset.del); S.my = await allRuns(); renderRuns(); }
   const sp = e.target.closest('#split button'); if (sp) { S.split = sp.dataset.split; renderCase(); }
 });
-['#lbk', '#lbcols', '#lbcase'].forEach(s => $(s).addEventListener('change', renderLeaderboard));
+// a column group opens on its own main metric, so the chart and the ranking change with it
+const LB_MAIN = { acc: 'NDCG', bias: 'APLT', beyond: 'Coverage', all: 'NDCG' };
+$('#lbcols').addEventListener('change', () => { S.sort = { key: `${LB_MAIN[$('#lbcols').value]}@${$('#lbk').value}`, dir: -1 }; renderLeaderboard(); });
+['#lbk', '#lbcase'].forEach(s => $(s).addEventListener('change', renderLeaderboard));
 ['#rp_run', '#rp_test'].forEach(s => $(s).addEventListener('change', renderReport));
 $('#rp_md').onclick = () => exportReport('md'); $('#rp_csv').onclick = () => exportReport('csv');
 $('#c_ds').onchange = renderCase;
