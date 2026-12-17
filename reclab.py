@@ -228,8 +228,9 @@ def load_split(path):
     """Read a split written by save_split (original ids) and rebuild the internal ids exactly as split() does."""
     parts = {n: pd.read_csv(os.path.join(path, n + '.csv'), dtype={'user': str, 'item': str}) for n in ('train', 'valid', 'test')}
     tr = parts['train']
-    users = [tr.user.unique()[j] for j in _id_order(list(tr.user.unique()))]
-    items = [tr.item.unique()[j] for j in _id_order(list(tr.item.unique()))]
+    uu, ii = list(tr.user.unique()), list(tr.item.unique())       # unique() once: calling it per element is O(n^2)
+    users = [uu[j] for j in _id_order(uu)]
+    items = [ii[j] for j in _id_order(ii)]
     um, im = {u: x for x, u in enumerate(users)}, {i: x for x, i in enumerate(items)}
     conv = lambda d: pd.DataFrame({'user': d.user.map(um).values.astype(np.int64), 'item': d.item.map(im).values.astype(np.int64), 'ts': d.ts.astype(float).values})
     st = json.load(open(os.path.join(path, 'stats.json'))) if os.path.exists(os.path.join(path, 'stats.json')) else {}

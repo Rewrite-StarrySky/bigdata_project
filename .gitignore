@@ -16,3 +16,5 @@ dataset/
 *.pt
 pipeline/cache/
 docs/_localtest/
+/demo_handoff/
+/final/

@@ -32,7 +32,11 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--node', required=True); ap.add_argument('--handoff', default=os.path.join(REPO, '..', 'demo_handoff', 'demo_handoff'))
     ap.add_argument('--raw'); ap.add_argument('--format'); a = ap.parse_args()
     js = os.path.join(HERE, 'cache', '_crosscheck.mjs'); os.makedirs(os.path.dirname(js), exist_ok=True); open(js, 'w').write(JS)
-    run = lambda *x: json.loads(subprocess.run([a.node, '--max-old-space-size=8192', js, REPO.replace('\\', '/'), *x], capture_output=True, text=True, check=True).stdout)
+    def run(*x):
+        r = subprocess.run([a.node, '--max-old-space-size=8192', js, REPO.replace('\\', '/'), *x], capture_output=True, text=True)
+        if r.returncode:
+            sys.exit(f'node failed (exit {r.returncode}) on {x}:\n{r.stderr.strip()}')
+        return json.loads(r.stdout)
     gl = os.path.join(HERE, 'cache', 'group_lists'); worst = 0; n = 0; fails = 0
     for ds in ('ml1m', 'douban'):
         d = os.path.join(a.handoff, 'data', ds); s = reclab.load_split(d)

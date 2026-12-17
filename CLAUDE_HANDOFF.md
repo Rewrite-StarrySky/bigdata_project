@@ -13,7 +13,7 @@
   - 影片、投影片、題目登記表單：12/22 23:55 截止（E3）。
   - Demo：12/23，第 1 組 10:10 第一個上場。
   - 課程明訂 **AI 幻覺會扣分**，所以網站上每個數字都必須真的算過、可以追溯來源，絕不能編造。
-- Repo：https://github.com/Rewrite-StarrySky/bigdata_project （公開）。本機路徑：`C:\DATA\巨量資料\when-popularity-moves`。
+- Repo：https://github.com/Rewrite-StarrySky/bigdata_project （公開）。本機路徑：`C:\DATA\巨量資料\when-popularity-moves`；Linux 機器上是 `~/data/bigdata_finalproject/bigdata_project`，組內資料在 repo 內的 `demo_handoff/`、Tmall 檔在 `final/`（都已 gitignore，執行時加 `--handoff demo_handoff`）。
 
 ## 2. 使用者已確認的決定和限制（務必遵守）
 
@@ -99,10 +99,7 @@ pipeline/
 
 ## 6. 尚未完成（依優先順序）
 
-1. **交叉驗證 `pipeline/lab_crosscheck.py` 在 Douban 中斷**（exit 4）。ML-1M 的前 4 份清單都通過。
-   - 推測可能是 Python 逐使用者迴圈太慢，或是 subprocess 執行 node 時出錯；stderr 沒有被印出來。
-   - 建議先在 `run()` 裡印出 stderr，單獨對 Douban 跑一次找原因。
-   - 另外，前一次失敗是 ARP 相對誤差約 1e-9，原因是 float32 加總，已改成 float64 累加；修正後 ML-1M 已通過。
+1. ~~交叉驗證在 Douban 中斷~~ **已修正（2026-12-17）**：原因是 `reclab.load_split` 在迴圈裡每圈都呼叫 `unique()`（O(n²)），Douban 會卡住數十分鐘。改成只算一次後，`lab_crosscheck.py` 在 ML-1M 與 Douban 共 234 個值通過（最大差距 2.4e-14，約 25 秒）。`run()` 失敗時現在會印出 node 的 stderr。
 2. **在瀏覽器把最終版走一遍**：最終建置之後、Case study 的 Tmall 切分鍵從 'time' 改成 'chronological' 之後，都還沒重新檢查。
    - 測試資料放在 `docs/_localtest/`（已在 .gitignore 中），裡面有 ML-1M 切分檔和 `ml1m_mf_trp.csv`。可以用 JS 建立 DataTransfer 模擬拖放。
    - 要確認 Case study 頁的「Project diagnostics」表格（runs 的 `caseStudy` 欄位）有正確顯示。
