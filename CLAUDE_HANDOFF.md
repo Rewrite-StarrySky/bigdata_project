@@ -102,6 +102,7 @@ pipeline/
 1. ~~交叉驗證在 Douban 中斷~~ **已修正（2026-12-17）**：原因是 `reclab.load_split` 在迴圈裡每圈都呼叫 `unique()`（O(n²)），Douban 會卡住數十分鐘。改成只算一次後，`lab_crosscheck.py` 在 ML-1M 與 Douban 共 234 個值通過（最大差距 2.4e-14，約 25 秒）。`run()` 失敗時現在會印出 node 的 stderr。
 2. ~~在瀏覽器把最終版走一遍~~ **已完成（2026-12-17）**：發現 `docs/app.js` 在 commit 41e81d2 被存成 Big5 亂碼（UTF-8 被當 CP950 讀再存回；`·`→`繚`、`—`/`→`/`…` 變成 `??` 並吃掉後一個字元），整個網站卡在 Loading。已依上下文和舊版 83d3d21 的用字還原。之後在 Windows 上**不要用 PowerShell 5.1 的 Get-Content/Set-Content 改檔**（預設編碼不是 UTF-8）。還原後實測：前台四頁、載入 ML-1M 切分檔（統計與 stats.json 相同）、上傳 TRP 清單（NDCG@20 0.2790）、報表、Case study（diagnostics 表、Tmall time/random 切換）、Inspector 都正常，console 無錯誤。
 2b. **介面改版（2026-12-17）**：使用者要求淺色主題、像數據分析平台、更多圖表。改成左側導覽列 + 白色卡片的淺色版面；圖表配色用 dataviz 參考色盤前三色（#257de0 / #f47230 / #00b894，已用驗證腳本檢查）加灰色；新增：總覽的基準 NDCG 排名圖（含 95% CI）與準確度-長尾散布圖、Benchmarks 的切分組成與調參點圖、排行榜的排名圖與散布圖、Runs 的排名圖、報表的 @K 曲線、逐使用者 NDCG 分布、顯著性熱圖、Case study 的 Tmall 長條圖與 TailRecall 圖。散布圖把 Random 移出（APLT≈0.67 會壓扁其他點），圖下有註明。所有圖都有 hover 提示。
+2c. **使用手冊與導覽（2026-12-17）**：新增 Getting started 頁（三種使用路徑、資料下載、提交檢查清單、報表解讀、錯誤訊息對照、FAQ；錯誤訊息逐字取自 core.js / worker.js / zip.js / algos.js），首次造訪自動播放 8 步互動導覽（localStorage `reclab.tour` 記錄已看過，頂部 Tour 按鈕可重播），工作區空狀態改成有按鈕的引導提示。改錯誤訊息時記得同步更新手冊的對照表。
 3. **重現閘門，以及 ML-100K 和協定 B 的 track**：要等使用者把 `ml-1m.zip`、`ml-100k.zip` 下載到 `C:\DATA\巨量資料\datasets` 並解壓。
    - 先跑 `node pipeline/lab_build.mjs --repro`，預期 998,539 筆、5,399 位使用者、3,258 個品項、train 798,832 筆。
    - 閘門通過後，把印出的 checksum 填進 `lab_build.mjs` 裡 TRACKS 的 `checksum` 欄位，再跑 `--refs ml-1m.A ml-1m.B ml-100k.A ml-100k.B`。

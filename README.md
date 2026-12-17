@@ -19,6 +19,10 @@ GitHub Pages serves `docs/`. Locally:
 python -m http.server 8000 --directory docs     # then open http://localhost:8000
 ```
 
+**New users**: the site opens with a short interactive tour on the first visit (restart it with *Tour* in the top bar), and
+**Getting started** is the user manual: three paths (browse results, run a built-in baseline, evaluate your own model),
+the submission checklist, how to read the report, and every error message with its fix.
+
 **Public site**: Overview · Benchmarks (tracks, data profile, popularity drift) · Leaderboard (reference runs, sortable,
 95% bootstrap intervals) · Metrics & protocol (every definition with its source).
 

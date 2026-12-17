@@ -14,6 +14,7 @@
   </div>
   <nav id="tabs">
     <div class="navgroup">Platform</div>
+    <button data-tab="guide" data-mode="front"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg>Getting started</button>
     <button data-tab="overview" data-mode="front" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Overview</button>
     <button data-tab="benchmarks" data-mode="front"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="2.5"/><path d="M4 5.5v13c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-13M4 12c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5"/></svg>Benchmarks</button>
     <button data-tab="leaderboard" data-mode="front"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 20V10M12 20V4M17 20v-7"/></svg>Leaderboard</button>
@@ -36,6 +37,7 @@
   <span class="modebadge">Workspace</span>
   <div class="global">
     <label>Track <select id="track"></select></label>
+    <button id="tourbtn" data-tour="start" title="Take the interactive tour">Tour</button>
     <button id="modebtn" class="modebtn">Workspace ▸</button>
   </div>
 </header>
@@ -47,7 +49,7 @@
     <div class="eyebrow">Open benchmark · top-N recommendation</div>
     <h1>Test any recommendation algorithm under fixed, published rules.</h1>
     <p class="lead">RecLab is an open evaluation platform for top-N recommendation. Train your model anywhere, in any language, on the platform's official split; upload the ranked lists; get the metrics the literature uses, significance tests against tuned baselines, and a report of where your algorithm is strong and where it fails. Your data and results never leave your browser.</p>
-    <div class="row-btns"><button class="primary" data-go="back:data">Open the workspace</button><button data-go="leaderboard">See the reference leaderboard</button></div>
+    <div class="row-btns"><button class="primary" data-go="back:data">Open the workspace</button><button data-go="leaderboard">See the reference leaderboard</button><button data-go="guide">New here? Getting started</button></div>
   </div>
   <div class="tiles" id="ovtiles"></div>
   <div class="grid2">
@@ -115,6 +117,108 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
   <div class="panel"><p style="margin:0">Per-user metric values are kept for every run. Comparisons use a paired t-test (or the Wilcoxon signed-rank test) over the same test users, with Holm–Bonferroni correction when several comparisons are made at once, the practice recommended for IR and recommender evaluation (Sakai 2016; Carterette 2012). Means are reported with 95% percentile bootstrap intervals (1,000 resamples of users).</p></div>
 </section>
 
+<section class="tab" id="tab-guide">
+  <h2>Getting started</h2>
+  <p class="lead">Everything RecLab does happens in this browser tab: nothing is uploaded, nothing needs installing. This page walks you through the three ways to use it, what the files must look like, how to read the report, and what each error message means.</p>
+  <div class="row-btns" style="margin-bottom:1rem"><button class="primary" data-tour="start">▶ Take the interactive tour</button><button data-guide="g-own">I want to evaluate my own model</button><button data-guide="g-errors">I got an error</button></div>
+
+  <h3>Choose your path</h3>
+  <div class="grid3 paths">
+    <div class="card path"><div class="pathno">A</div><h3>Browse the results</h3><p class="sub">No data needed.</p>
+      <p>See how the reference baselines and the course project's methods compare on the official split, with confidence intervals.</p>
+      <button data-go="leaderboard">Open the leaderboard →</button></div>
+    <div class="card path"><div class="pathno">B</div><h3>Run a built-in baseline</h3><p class="sub">Needs the dataset file.</p>
+      <p>Load MovieLens-1M, pick a baseline (MostPop, ItemKNN, iALS, EASE …), run it in the browser and open its report.</p>
+      <button data-guide="g-builtin">Show the steps →</button></div>
+    <div class="card path"><div class="pathno">C</div><h3>Evaluate your own model</h3><p class="sub">Needs the dataset file and your model's output.</p>
+      <p>Train anywhere on the official split, export ranked lists as <code>user,item,rank</code>, upload them, get metrics, significance tests and a strengths-and-weaknesses report.</p>
+      <button data-guide="g-own">Show the steps →</button></div>
+  </div>
+
+  <div class="card" id="g-data"><h3>Step 0 · Get the data (paths B and C)</h3>
+    <ol class="steps">
+      <li>Download <b>ml-1m.zip</b> from <a href="https://grouplens.org/datasets/movielens/1m/" target="_blank" rel="noopener">GroupLens · MovieLens 1M</a>. The licence does not allow redistribution, so RecLab cannot ship the file: everyone downloads it from GroupLens.</li>
+      <li>Keep the zip as it is. You can drop the zip itself, or the <code>ratings.dat</code> inside it.</li>
+      <li>Other accepted inputs: MovieLens-100K <code>u.data</code>, MovieLens <code>ratings.csv</code>, any CSV/TSV with a header naming a user column (<code>user</code>, <code>user_id</code>, <code>userId</code> …), an item column (<code>item</code>, <code>item_id</code>, <code>movieId</code>, <code>product_id</code>, <code>asin</code> …) and a time column (<code>timestamp</code>, <code>time</code>, <code>date</code> …), or a pre-split <code>train.csv</code> + <code>valid.csv</code> + <code>test.csv</code> with header <code>user,item,ts</code>.</li>
+    </ol>
+  </div>
+
+  <div class="card" id="g-builtin"><h3>Path B · Run a built-in baseline</h3>
+    <ol class="steps">
+      <li><b>Load the data.</b> Open <button class="linkbtn" data-go="back:data">1 · Data</button>, keep protocol <b>A · global time split</b>, and drop <code>ml-1m.zip</code> on the dashed box (or click <i>choose files</i>). The page shows the split's size, a SHA-256 checksum and, when the sizes match, “same sizes as the reference track MovieLens-1M · A”: your runs will then be compared user by user with the reference runs.</li>
+      <li><b>Run.</b> Open <button class="linkbtn" data-go="back:run">2 · Run / submit</button>. In <i>Quick test with a built-in algorithm</i>, pick an algorithm. Its parameters are prefilled with the values tuned on valid for this track; the card below explains what the method does by design. Optionally add an xQuAD re-ranker and its λ, then press <b>Run</b>. A progress bar shows the fit and the scoring.</li>
+      <li><b>Read the report.</b> Press <i>Open report →</i>, or open <button class="linkbtn" data-go="back:report">4 · Report</button> and pick the run.</li>
+    </ol>
+    <p class="note">EASE is offered only up to 5,000 items (it inverts an items × items matrix). Runs are stored in this browser only; use <i>3 · Runs → Export my runs</i> to keep a copy.</p>
+  </div>
+
+  <div class="card" id="g-own"><h3>Path C · Evaluate your own model</h3>
+    <ol class="steps">
+      <li><b>Get the official split.</b> Either load the data in <button class="linkbtn" data-go="back:data">1 · Data</button>, or create the same split in Python with <a href="https://github.com/Rewrite-StarrySky/bigdata_project/blob/main/reclab.py" target="_blank" rel="noopener">reclab.py</a> (numpy and pandas only). Both print the same checksum, so you can confirm that you trained on the official split.
+<pre class="code">python reclab.py split ratings.dat --format ml-1m --protocol A --out split_ml1m_A</pre></li>
+      <li><b>Train and tune honestly.</b> Tune hyper-parameters on <code>train → valid</code> only. Then refit on <code>train + valid</code> and rank <b>all</b> items for every test user, leaving out the items that user already has in train or valid.</li>
+      <li><b>Write the submission file</b>: one row per recommended item, header <code>user,item,rank</code>, the dataset's <b>original</b> ids, rank 1 = best.
+<pre class="code">import reclab
+s = reclab.load_split('split_ml1m_A')
+lists = reclab.topk_lists(scores, s, users, K=50)   # scores: (len(users), n_items); masks seen items
+reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
+        <div class="checklist"><b>Checklist</b>
+          <span>✓ a list for <b>every</b> user who has test interactions</span>
+          <span>✓ at least 10 items per user (50 recommended: metrics go up to @50)</span>
+          <span>✓ no item the user already has in train or valid</span>
+          <span>✓ no item twice in one list, no rank used twice</span>
+          <span>✓ only items that appear in train</span></div></li>
+      <li><b>Optional: check it offline.</b> <code>python reclab.py evaluate split_ml1m_A my_recs.csv</code> prints the same metrics as the platform.</li>
+      <li><b>Upload.</b> In <button class="linkbtn" data-go="back:run">2 · Run / submit</button>, fill <i>Method name</i> (and, if you like, a link, a short description, the hyper-parameters and the training time), tick <i>tuned on valid only</i> if true, choose the file and press <b>Validate and score</b>. Problems are listed line by line; see <a href="#" data-guide="g-errors">error messages</a>.</li>
+      <li><b>Read the report</b> and compare in <button class="linkbtn" data-go="back:runs">3 · Runs</button> and the <button class="linkbtn" data-go="leaderboard">Leaderboard</button>, where your run appears in blue.</li>
+    </ol>
+  </div>
+
+  <div class="card" id="g-report"><h3>Reading the report</h3>
+    <div class="tablewrap"><table class="t txt">
+      <tr><th>Section</th><th>What it tells you</th></tr>
+      <tr><td>Metric tiles</td><td>NDCG, Recall, MRR, APLT, Coverage and Novelty at K = 20, with the 95% bootstrap interval and the change against the strongest reference baseline (▲ better, ▼ worse, taking into account whether higher or lower is better).</td></tr>
+      <tr><td>Measured strengths and weaknesses</td><td>Statements produced by fixed rules from the numbers, each with its p-value. They are measurements, not opinions.</td></tr>
+      <tr><td>Accuracy vs popularity bias</td><td>Your run among all runs: up = more accurate, right = more long-tail items. Runs on the dashed Pareto front are not beaten on both axes by any other run.</td></tr>
+      <tr><td>NDCG / Recall at each cut-off</td><td>Whether the advantage holds at K = 10, 20 and 50.</td></tr>
+      <tr><td>Per-user NDCG@20 distribution</td><td>Whether the average comes from many users doing a bit better or a few doing much better; “0” = no hit in the top 20.</td></tr>
+      <tr><td>Against every reference run</td><td>Relative difference per metric. Blue = better for your run, red = worse; strong colour and * = significant after Holm correction, faint = not significant. Hover a cell for the p-value.</td></tr>
+      <tr><td>Who gains, who loses</td><td>NDCG@20 by user activity and by taste profile (niche / diverse / blockbuster).</td></tr>
+      <tr><td>Exposure by popularity decile</td><td>How the recommendation slots are spread over popular and unpopular items.</td></tr>
+      <tr><td>Over the test period</td><td>The same lists scored month by month: does the method age well as popularity moves?</td></tr>
+    </table></div>
+    <p class="foot">Every metric's definition and source is on <button class="linkbtn" data-go="metrics">Metrics &amp; protocol</button>. Use <i>Export Markdown</i> / <i>Export CSV</i> in the report's toolbar to keep the numbers.</p>
+  </div>
+
+  <div class="card" id="g-errors"><h3>Error messages and what to do</h3>
+    <div class="tablewrap"><table class="t txt">
+      <tr><th>Message</th><th>Cause and fix</th></tr>
+      <tr><td>Load a dataset first (step 1)</td><td>Scoring needs the split to check ids and mask training items. Load the data in <i>1 · Data</i> first; after reloading the page, load it again (the data itself is not stored).</td></tr>
+      <tr><td>no interaction file found</td><td>The files you dropped contain no <code>ratings.dat</code>, <code>u.data</code>, <code>ratings.csv</code> or CSV with user, item and timestamp columns.</td></tr>
+      <tr><td>cannot recognise the columns of …</td><td>The CSV header must name a user, an item and a time column (see Step 0). For MovieLens files you can also pick the format by hand in <i>Format</i>.</td></tr>
+      <tr><td>not a ZIP file / unsupported compression</td><td>Use the zip exactly as downloaded from GroupLens, or unzip it and drop <code>ratings.dat</code>.</td></tr>
+      <tr><td>item "…" is not in the training catalogue</td><td>Wrong ids: use the dataset's original ids (not your model's internal indices), and only items that appear in train.</td></tr>
+      <tr><td>rank must be a positive integer</td><td>The third column must be 1, 2, 3 … (1 = best). Check the separator (comma or tab) and the column order <code>user,item,rank</code>.</td></tr>
+      <tr><td>… of … evaluation users have no list</td><td>Every user with test interactions needs a list. Write lists for all of them, not only for a sample.</td></tr>
+      <tr><td>lists must have at least 10 items per user</td><td>The shortest list is too short. All lists are cut to the shortest list's length, so give every user the same length (50 recommended).</td></tr>
+      <tr><td>item … is already in the training data of user …</td><td>Mask each user's train <b>and</b> valid items before taking the top K (<code>reclab.topk_lists</code> does this).</td></tr>
+      <tr><td>has two items at rank … / gets item … twice</td><td>Each rank and each item may appear once per user.</td></tr>
+      <tr><td>lines name users that are not in this split (warning)</td><td>Those rows are ignored. Usually harmless; if many rows are ignored, check that you used the same split and original ids.</td></tr>
+      <tr><td>No reference track has these sizes</td><td>Your split differs from the official one (other protocol, other file, or modified data). It still works, but comparisons are only against baselines you run yourself on this data.</td></tr>
+      <tr><td>EASE … offered only up to 5,000 items</td><td>Pick another baseline for larger catalogues.</td></tr>
+    </table></div>
+  </div>
+
+  <div class="card" id="g-faq"><h3>Questions</h3>
+    <dl class="faq">
+      <dt>Is my data or model output sent anywhere?</dt><dd>No. Files are read, split and scored in this tab, and your runs are kept in this browser's storage (IndexedDB). Clearing the browser's site data deletes them; export them first in <i>3 · Runs</i>.</dd>
+      <dt>Why a time-based split (protocol A)?</dt><dd>Popularity drifts over time. A random split lets training see the future, which can make some methods look better than they are (see the <button class="linkbtn" data-go="back:case">Case study</button>). Protocol B (random split) is offered for comparison with papers that use one.</dd>
+      <dt>Why is my run not in the public leaderboard for everyone?</dt><dd>RecLab has no server: your runs are visible only in your browser. Export the JSON from <i>3 · Runs</i> to share it; others can import it.</dd>
+      <dt>Can I use another dataset?</dt><dd>Yes, any CSV with user, item and time columns. It is split with the same protocol; since no reference track matches, compare against built-in baselines you run on it.</dd>
+    </dl>
+  </div>
+</section>
+
 <!-- ======================================================= WORKSPACE -->
 <section class="tab" id="tab-data">
   <h2>1 · Load a dataset</h2>
@@ -123,6 +227,7 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
     <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
     <b>Drop files here</b> or <label class="filebtn">choose files<input type="file" id="files" multiple hidden></label>
     <div class="hint">ml-1m.zip / ml-100k.zip as downloaded from GroupLens, ratings.dat, u.data, ratings.csv, any CSV with user, item and timestamp columns, or a pre-split train.csv + valid.csv + test.csv</div>
+    <div class="hint">No file yet? <a href="#" data-guide="g-data">Where to download MovieLens-1M</a> · <a href="#" data-guide="g-errors">error messages explained</a></div>
   </div>
   <div class="bar">
     <label>Protocol <select id="protocol"><option value="time">A · global time split</option><option value="random">B · random split (seed 2020)</option></select></label>
@@ -133,6 +238,7 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
 
 <section class="tab" id="tab-run">
   <h2>2 · Run a built-in algorithm or submit your own lists</h2>
+  <p class="lead">Left: upload your model's ranked lists (<a href="#" data-guide="g-own">file format and checklist</a>). Right: run one of the platform's baselines in this tab.</p>
   <div id="runneeds" class="note"></div>
   <div class="evgrid">
     <div class="panel">
@@ -214,6 +320,7 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
 <div class="loading" id="loading">Loading…</div>
 <div class="toast" id="toast"></div>
 <div class="tip" id="tip"></div>
+<div class="tour" id="tour" hidden><div class="tour-hole" id="tourhole"></div><div class="tour-card" id="tourcard" role="dialog" aria-live="polite"></div></div>
 <script type="module" src="app.js"></script>
 </body>
 </html>

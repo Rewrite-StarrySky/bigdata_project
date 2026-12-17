@@ -343,7 +343,8 @@ function renderData() {
 // ------------------------------------------------------------------------------------------------ workspace: run / submit
 function renderRunNeeds() {
   const ok = !!S.data;
-  $('#runneeds').innerHTML = ok ? `Data: <b>${esc(S.data.source)}</b> · ${S.data.evalUsers.toLocaleString()} test users${S.data.matched ? ` · track ${esc(S.track.dataset)}` : ''}.` : 'Load a dataset first (step 1). Scoring needs the split to check ids and mask training items.';
+  $('#runneeds').innerHTML = ok ? `Data: <b>${esc(S.data.source)}</b> · ${S.data.evalUsers.toLocaleString()} test users${S.data.matched ? ` · track ${esc(S.track.dataset)}` : ''}.` :
+    `<div class="callout"><b>Load a dataset first.</b> Scoring needs the split to check ids and mask training items. <button class="primary" data-go="back:data">Go to 1 · Data</button> <a href="#" data-guide="g-data">where to get the file</a></div>`;
   $('#a_go').disabled = !ok; $('#s_go').disabled = !ok || !S.subText;
 }
 function renderAlgoForm() {
@@ -409,7 +410,7 @@ function renderReport() {
   sel.innerHTML = runs.map(r => `<option value="${r.id}">${esc(r.name)} · ${KIND[r.kind] || r.kind}</option>`).join('');
   if (cur) sel.value = cur;
   const A = findRun(cur), t = S.track;
-  if (!A) { $('#rp_body').innerHTML = '<p class="note">No runs on this track yet.</p>'; return; }
+  if (!A) { $('#rp_body').innerHTML = '<div class="callout"><b>No runs on this track yet.</b> Run a built-in baseline or upload your lists first. <button class="primary" data-go="back:run">Go to 2 · Run / submit</button></div>'; return; }
   const test = $('#rp_test').value, refs = runsHere(false).filter(r => r.id !== A.id);
   const platform = (t.runs || []).filter(r => r.kind !== 'case' && r.id !== A.id);   // prefer the platform's tuned baselines
   const as = assess(A, platform.length ? platform : refs, t, test), B = as.baseline;
@@ -501,7 +502,7 @@ function exportReport(kind) {
 async function renderInspector() {
   const ok = S.data && S.session.size;
   const runs = runsHere().filter(r => S.session.has(r.id));
-  if (!ok) { $('#in_runs').innerHTML = ''; $('#in_user').innerHTML = ''; $('#in_body').innerHTML = '<p class="note">Load a dataset and make at least one run (built-in or submitted) in this session.</p>'; return; }
+  if (!ok) { $('#in_runs').innerHTML = ''; $('#in_user').innerHTML = ''; $('#in_body').innerHTML = `<div class="callout"><b>Nothing to inspect yet.</b> Load a dataset and make at least one run (built-in or submitted) in this session. <button class="primary" data-go="back:${S.data ? 'run' : 'data'}">${S.data ? 'Go to 2 · Run / submit' : 'Go to 1 · Data'}</button></div>`; return; }
   const checked = new Set($$('#in_runs input:checked').map(i => i.value));
   $('#in_runs').innerHTML = runs.map((r, k) => `<label><input type="checkbox" value="${r.id}" ${checked.size ? (checked.has(r.id) ? 'checked' : '') : k < 3 ? 'checked' : ''}> ${esc(r.name)}</label>`).join('');
   const sel = $$('#in_runs input:checked').map(i => i.value);
@@ -557,7 +558,7 @@ async function renderCase() {
 }
 
 // ------------------------------------------------------------------------------------------------ navigation
-const FRONT = ['overview', 'benchmarks', 'leaderboard', 'metrics'], BACK = ['data', 'run', 'runs', 'report', 'inspector', 'case'];
+const FRONT = ['guide', 'overview', 'benchmarks', 'leaderboard', 'metrics'], BACK = ['data', 'run', 'runs', 'report', 'inspector', 'case'];
 function show(tab) {
   S.tab = tab; S.mode = FRONT.includes(tab) ? 'front' : 'back';
   document.body.classList.toggle('back', S.mode === 'back');
@@ -585,6 +586,8 @@ $('#modebtn').onclick = () => show(S.mode === 'back' ? 'overview' : 'data');
 $('#track').onchange = e => setTrack(e.target.value);
 document.addEventListener('click', async e => {
   const g = e.target.closest('[data-go]'); if (g) { const v = g.dataset.go; show(v.startsWith('back:') ? v.slice(5) : v); }
+  const gd = e.target.closest('[data-guide]'); if (gd) { e.preventDefault(); show('guide'); requestAnimationFrame(() => $('#' + gd.dataset.guide)?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }
+  if (e.target.closest('[data-tour="start"]')) tour.start();
   const tr = e.target.closest('[data-track]'); if (tr) await setTrack(tr.dataset.track);
   const so = e.target.closest('[data-sort]'); if (so) { S.sort = { key: so.dataset.sort, dir: S.sort.key === so.dataset.sort ? -S.sort.dir : -1 }; renderLeaderboard(); }
   const rp = e.target.closest('[data-report]'); if (rp) { show('report'); $('#rp_run').value = rp.dataset.report; renderReport(); }
@@ -611,6 +614,54 @@ $('#in_next').onclick = () => { const o = $$('#in_user option'), k = o.findIndex
 $('#in_runs').addEventListener('change', renderInspector); $('#in_order').onchange = renderInspector;
 window.addEventListener('hashchange', () => show(fromHash()));
 
+// ------------------------------------------------------------------------------------------------ guided tour
+const TOUR = [
+  { title: 'Welcome to RecLab', text: 'RecLab evaluates top-N recommendation algorithms under fixed rules: the same split, the same metrics, significance tests against tuned baselines. Everything runs in this browser tab. This short tour shows where things are; use → / ← or the buttons.' },
+  { el: '#tabs', title: 'Two halves', text: 'Platform pages show the reference results for everyone. Workspace pages are where you load data, run or upload a method and read its report. Case study is the research behind the protocol.' },
+  { el: '.global', title: 'Track', text: 'A track is a dataset plus a protocol. Every number on the platform pages refers to the track chosen here.' },
+  { tab: 'leaderboard', el: '#lbchart', title: 'Leaderboard', text: 'All reference runs on the track. Click a column header in the table below to rank by another metric; the chart follows. Grey = baselines, aqua = re-ranked, orange = course project, blue = yours.' },
+  { tab: 'data', el: '#drop', title: 'Step 1 · Load the data', text: 'Download ml-1m.zip from GroupLens and drop it here. It is split with the official protocol inside this tab; nothing is uploaded. The checksum tells you whether you have the official split.' },
+  { tab: 'run', el: '#tab-run .evgrid', title: 'Step 2 · Run or submit', text: 'Left: upload your own model’s ranked lists as user,item,rank. Right: run a built-in baseline with its tuned parameters. Each run is scored immediately.' },
+  { tab: 'report', el: '#tab-report .bar', title: 'Step 3 · Read the report', text: 'Pick a run: metrics with 95% intervals, measured strengths and weaknesses, significance against every reference run, and where the method gains or loses. Export it as Markdown or CSV.' },
+  { tab: 'guide', el: '#tab-guide .paths', title: 'Help is always here', text: 'Getting started has the step-by-step paths, the submission checklist and every error message explained. Restart this tour any time with the Tour button at the top.' },
+];
+const tour = (() => {
+  let k = 0, from = 'overview';
+  const root = $('#tour'), hole = $('#tourhole'), card = $('#tourcard');
+  const done = () => { try { localStorage.setItem('reclab.tour', '1'); } catch { /* storage blocked */ } };
+  function place() {
+    const st = TOUR[k], el = st.el && $(st.el);
+    card.style.left = card.style.top = '';
+    if (!el) { hole.style.display = 'none'; root.classList.add('dim'); card.classList.add('center'); return; }
+    root.classList.remove('dim'); card.classList.remove('center'); hole.style.display = 'block';
+    const r = el.getBoundingClientRect(), pad = 6, top = Math.max(r.top - pad, 4), h = Math.min(r.height + 2 * pad, innerHeight - top - 4);
+    Object.assign(hole.style, { left: r.left - pad + 'px', top: top + 'px', width: r.width + 2 * pad + 'px', height: h + 'px' });
+    const cw = card.offsetWidth, ch = card.offsetHeight;
+    let x = r.left, y = top + h + 12;
+    if (y + ch > innerHeight - 8) y = top - ch - 12;                       // above
+    if (y < 8) { y = Math.min(Math.max(8, r.top), innerHeight - ch - 8); x = r.right + 16; if (x + cw > innerWidth - 8) x = r.left - cw - 16; } // beside
+    x = Math.min(Math.max(8, x), innerWidth - cw - 8);
+    card.style.left = x + 'px'; card.style.top = y + 'px';
+  }
+  function go(n) {
+    k = n; const st = TOUR[k];
+    if (st.tab && S.tab !== st.tab) show(st.tab);
+    card.innerHTML = `<div class="tour-step">${k + 1} / ${TOUR.length}</div><h3>${esc(st.title)}</h3><p>${esc(st.text)}</p>
+      <div class="tour-btns"><button data-t="skip">${k === TOUR.length - 1 ? 'Close' : 'Skip tour'}</button><span></span>${k ? '<button data-t="back">Back</button>' : ''}<button class="primary" data-t="next">${k === TOUR.length - 1 ? 'Finish' : 'Next'}</button></div>`;
+    const el = st.el && $(st.el);
+    if (el) { const r = el.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight - 40) el.scrollIntoView({ block: r.height > innerHeight * 0.6 ? 'start' : 'center' }); }
+    requestAnimationFrame(place);
+    card.querySelector('[data-t="next"]').focus();
+  }
+  function end(back) { root.hidden = true; document.body.classList.remove('touring'); done(); if (back && S.tab !== from) show(from); }
+  card.addEventListener('click', e => { const t = e.target.closest('[data-t]')?.dataset.t; if (t === 'next') k < TOUR.length - 1 ? go(k + 1) : end(false); else if (t === 'back') go(k - 1); else if (t === 'skip') end(true); });
+  document.addEventListener('keydown', e => { if (root.hidden) return; if (e.key === 'Escape') end(true); else if (e.key === 'ArrowRight') k < TOUR.length - 1 ? go(k + 1) : end(false); else if (e.key === 'ArrowLeft' && k) go(k - 1); });
+  addEventListener('resize', () => { if (!root.hidden) place(); });
+  addEventListener('scroll', () => { if (!root.hidden) place(); }, { passive: true });
+  return { start() { from = S.tab; root.hidden = false; document.body.classList.add('touring'); go(0); },
+    firstVisit() { try { return !localStorage.getItem('reclab.tour'); } catch { return false; } } };
+})();
+
 // ------------------------------------------------------------------------------------------------ start
 (async () => {
   try {
@@ -622,4 +673,5 @@ window.addEventListener('hashchange', () => show(fromHash()));
     show(fromHash());
   } catch (e) { $('#loading').textContent = 'Could not load the platform data: ' + e.message; return; }
   $('#loading').classList.add('off');
+  if (tour.firstVisit() && S.tab === 'overview') setTimeout(() => tour.start(), 400);
 })();

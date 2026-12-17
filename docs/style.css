@@ -199,3 +199,29 @@ ul.sw li.note { border-left-color: var(--s1); } ul.sw li.note b::before { conten
   .grid2, .grid3, .evgrid, .steps3 { grid-template-columns: minmax(0, 1fr); } .span2 { grid-column: auto; }
   main { padding: 1rem; } .top { padding: .6rem 1rem; } .global { margin-left: 0; }
 }
+
+/* ---------------------------------------------------------------- getting started */
+#tab-guide > .card { margin: 1rem 0; }
+.path { display: flex; flex-direction: column; } .path p { flex: 1; margin: .3rem 0 .8rem; color: var(--text2); font-size: .9rem; } .path button { align-self: flex-start; }
+.pathno { width: 28px; height: 28px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; display: grid; place-items: center; margin-bottom: .5rem; }
+ol.steps { margin: .3rem 0 .2rem; padding-left: 1.4rem; } ol.steps > li { margin: .55rem 0; padding-left: .2rem; line-height: 1.6; } ol.steps li::marker { color: var(--accent-ink); font-weight: 700; }
+ol.steps pre.code { margin: .5rem 0; }
+.checklist { display: grid; gap: .2rem; background: #f0fbf4; border: 1px solid #c6ecd3; border-radius: 8px; padding: .6rem .9rem; margin: .6rem 0 .2rem; font-size: .88rem; }
+.checklist span { color: var(--text2); }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--accent-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; } .linkbtn:hover { background: none; color: var(--accent); }
+dl.faq dt { font-weight: 600; margin-top: .8rem; } dl.faq dd { margin: .25rem 0 0; color: var(--text2); }
+.callout { background: var(--accent-soft); border: 1px solid #c4dcf8; border-radius: var(--radius); padding: .8rem 1rem; display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; color: var(--text); font-size: .92rem; margin: .4rem 0 .8rem; }
+.callout b { margin-right: .2rem; }
+#tourbtn { font-size: .85rem; }
+
+/* ---------------------------------------------------------------- guided tour */
+.tour { position: fixed; inset: 0; z-index: 50; }
+.tour.dim { background: rgba(16, 24, 40, .55); }
+.tour-hole { position: fixed; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(16, 24, 40, .55); outline: 2px solid #84b9f3; transition: all .2s ease; pointer-events: none; }
+.tour-card { position: fixed; width: min(360px, calc(100vw - 16px)); background: #fff; border-radius: 12px; padding: 1rem 1.1rem .9rem; box-shadow: 0 12px 32px rgba(16, 24, 40, .25); transition: left .2s ease, top .2s ease; }
+.tour-card.center { left: 50% !important; top: 50% !important; transform: translate(-50%, -50%); width: min(440px, calc(100vw - 16px)); }
+.tour-card h3 { margin: .2rem 0 .4rem; font-size: 1.05rem; } .tour-card p { margin: 0 0 .9rem; color: var(--text2); font-size: .9rem; line-height: 1.55; }
+.tour-step { color: var(--accent-ink); font-size: .74rem; font-weight: 700; letter-spacing: .05em; }
+.tour-btns { display: flex; gap: .5rem; align-items: center; } .tour-btns span { flex: 1; }
+.tour-btns button[data-t="skip"] { border: 0; background: none; color: var(--muted); padding-left: 0; }
+#tab-guide .card { scroll-margin-top: 72px; }
