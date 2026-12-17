@@ -39,6 +39,7 @@
     <label>Track <select id="track"></select></label>
     <button id="tourbtn" data-tour="start" title="Take the interactive tour">Tour</button>
     <button id="modebtn" class="modebtn">Workspace ▸</button>
+    <div class="langsw" role="group" aria-label="Language"><button data-setlang="en" lang="en">EN</button><button data-setlang="zh" lang="zh-Hant">中文</button></div>
   </div>
 </header>
 
@@ -48,7 +49,7 @@
   <div class="hero">
     <div class="eyebrow">Open benchmark · top-N recommendation</div>
     <h1>Test any recommendation algorithm under fixed, published rules.</h1>
-    <p class="lead">RecLab is an open evaluation platform for top-N recommendation. Train your model anywhere, in any language, on the platform's official split; upload the ranked lists; get the metrics the literature uses, significance tests against tuned baselines, and a report of where your algorithm is strong and where it fails. Your data and results never leave your browser.</p>
+    <p class="lead" data-zh="RecLab 是 Top-N 推薦的開放評測平台。你可以在任何環境、用任何語言，在平台的官方切分上訓練模型；上傳排序好的推薦清單後，就能得到文獻常用的指標、和調好參數的基準方法之間的顯著性檢定，以及一份說明演算法強在哪裡、弱在哪裡的報表。你的資料與結果不會離開瀏覽器。">RecLab is an open evaluation platform for top-N recommendation. Train your model anywhere, in any language, on the platform's official split; upload the ranked lists; get the metrics the literature uses, significance tests against tuned baselines, and a report of where your algorithm is strong and where it fails. Your data and results never leave your browser.</p>
     <div class="row-btns"><button class="primary" data-go="back:data">Open the workspace</button><button data-go="leaderboard">See the reference leaderboard</button><button data-go="guide">New here? Getting started</button></div>
   </div>
   <div class="tiles" id="ovtiles"></div>
@@ -62,9 +63,9 @@
   </div>
   <h3>How it works</h3>
   <div class="steps3">
-    <div class="tile"><div class="k">1 · Same data, same split</div><p>Download a dataset from its official source and drop it into the workspace. The platform applies the published protocol and shows a checksum; <code>reclab.py split</code> gives the same checksum in Python.</p></div>
-    <div class="tile"><div class="k">2 · Your model, your code</div><p>Tune on <b>valid</b> only, refit on train+valid, rank <b>all</b> items for every test user, write <code>user,item,rank</code> with the dataset's original ids. Or run one of the built-in baselines right in the browser.</p></div>
-    <div class="tile"><div class="k">3 · Standard metrics, honest comparison</div><p>Accuracy, popularity bias and beyond-accuracy metrics as defined in the cited papers, paired significance tests with Holm correction, slices by user group and time, and a measured strengths-and-weaknesses report.</p></div>
+    <div class="tile"><div class="k">1 · Same data, same split</div><p data-zh="從官方來源下載資料集並拖進工作區。平台會套用公開的評測協定並顯示檢查碼；在 Python 執行 &lt;code&gt;reclab.py split&lt;/code&gt; 會得到相同的檢查碼。">Download a dataset from its official source and drop it into the workspace. The platform applies the published protocol and shows a checksum; <code>reclab.py split</code> gives the same checksum in Python.</p></div>
+    <div class="tile"><div class="k">2 · Your model, your code</div><p data-zh="只在&lt;b&gt;驗證集&lt;/b&gt;上調參，在訓練集＋驗證集上重新訓練，替每位測試使用者對&lt;b&gt;所有&lt;/b&gt;品項排序，用資料集的原始 id 寫出 &lt;code&gt;user,item,rank&lt;/code&gt;。也可以直接在瀏覽器裡執行內建的基準方法。">Tune on <b>valid</b> only, refit on train+valid, rank <b>all</b> items for every test user, write <code>user,item,rank</code> with the dataset's original ids. Or run one of the built-in baselines right in the browser.</p></div>
+    <div class="tile"><div class="k">3 · Standard metrics, honest comparison</div><p data-zh="依引用論文定義的準確度、熱門度偏差與準確度以外的指標，搭配 Holm 校正的成對顯著性檢定、依使用者群組與時間的切片分析，以及一份實測的優缺點報表。">Accuracy, popularity bias and beyond-accuracy metrics as defined in the cited papers, paired significance tests with Holm correction, slices by user group and time, and a measured strengths-and-weaknesses report.</p></div>
   </div>
 </section>
 
@@ -99,13 +100,17 @@
   <h3>Protocols</h3>
   <div class="panel" id="protocols"></div>
   <h3>Submission format</h3>
-  <pre class="code">user,item,rank
+  <pre class="code" data-zh="user,item,rank
+1,2858,1
+1,260,2
+...            資料集原始 id · rank 1 = 最推薦 · 每位使用者至少 10 個品項（建議 50 個）·
+               每位有測試互動的使用者各一份清單 · 不可包含該使用者訓練集＋驗證集中的品項">user,item,rank
 1,2858,1
 1,260,2
 ...            original dataset ids · rank 1 = best · at least 10 items per user (50 recommended) ·
                one list for every user with test interactions · no item from that user's train+valid data</pre>
   <h3>Python helper: <code>reclab.py</code></h3>
-  <p>One file, numpy and pandas only (<a href="https://github.com/Rewrite-StarrySky/bigdata_project/blob/main/reclab.py">reclab.py</a>). Its metrics are cross-checked against this page's engine to 1e-6.</p>
+  <p data-zh="單一檔案，只需要 numpy 和 pandas（&lt;a href=&quot;https://github.com/Rewrite-StarrySky/bigdata_project/blob/main/reclab.py&quot;&gt;reclab.py&lt;/a&gt;）。它的指標和本頁引擎交叉驗證，誤差在 1e-6 以內。">One file, numpy and pandas only (<a href="https://github.com/Rewrite-StarrySky/bigdata_project/blob/main/reclab.py">reclab.py</a>). Its metrics are cross-checked against this page's engine to 1e-6.</p>
   <pre class="code">python reclab.py split ratings.dat --format ml-1m --protocol A --out split_ml1m_A   # prints the checksum
 python reclab.py evaluate split_ml1m_A my_recs.csv                                   # same metrics as the platform
 
@@ -118,6 +123,7 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
 </section>
 
 <section class="tab" id="tab-guide">
+  <div data-l="en">
   <h2>Getting started</h2>
   <p class="lead">Everything RecLab does happens in this browser tab: nothing is uploaded, nothing needs installing. This page walks you through the three ways to use it, what the files must look like, how to read the report, and what each error message means.</p>
   <div class="row-btns" style="margin-bottom:1rem"><button class="primary" data-tour="start">▶ Take the interactive tour</button><button data-guide="g-own">I want to evaluate my own model</button><button data-guide="g-errors">I got an error</button></div>
@@ -217,6 +223,108 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
       <dt>Can I use another dataset?</dt><dd>Yes, any CSV with user, item and time columns. It is split with the same protocol; since no reference track matches, compare against built-in baselines you run on it.</dd>
     </dl>
   </div>
+  </div>
+  <div data-l="zh">
+  <h2>新手指南</h2>
+  <p class="lead">RecLab 的所有運算都在這個瀏覽器分頁裡完成：不上傳任何檔案，也不用安裝任何東西。這一頁說明三種使用方式、檔案要長什麼樣子、怎麼讀報表，以及每個錯誤訊息代表什麼。</p>
+  <div class="row-btns" style="margin-bottom:1rem"><button class="primary" data-tour="start">▶ 開始互動導覽</button><button data-guide="g-own">我想評測自己的模型</button><button data-guide="g-errors">我遇到錯誤訊息</button></div>
+
+  <h3>選擇你的使用方式</h3>
+  <div class="grid3 paths">
+    <div class="card path"><div class="pathno">A</div><h3>瀏覽結果</h3><p class="sub">不需要資料。</p>
+      <p>看參考基準方法與課程專題的方法在官方切分上的比較，附信賴區間。</p>
+      <button data-go="leaderboard">開啟排行榜 →</button></div>
+    <div class="card path"><div class="pathno">B</div><h3>執行內建基準方法</h3><p class="sub">需要資料集檔案。</p>
+      <p>載入 MovieLens-1M，選一個基準方法（MostPop、ItemKNN、iALS、EASE …），直接在瀏覽器執行並打開報表。</p>
+      <button data-guide="g-builtin">看步驟 →</button></div>
+    <div class="card path"><div class="pathno">C</div><h3>評測你自己的模型</h3><p class="sub">需要資料集檔案與模型的輸出。</p>
+      <p>在任何環境用官方切分訓練，把排序好的清單匯出成 <code>user,item,rank</code> 後上傳，取得指標、顯著性檢定與優缺點報表。</p>
+      <button data-guide="g-own">看步驟 →</button></div>
+  </div>
+
+  <div class="card" id="g-data-zh"><h3>步驟 0 · 取得資料（方式 B、C）</h3>
+    <ol class="steps">
+      <li>從 <a href="https://grouplens.org/datasets/movielens/1m/" target="_blank" rel="noopener">GroupLens · MovieLens 1M</a> 下載 <b>ml-1m.zip</b>。授權不允許再散布，所以 RecLab 不能附上檔案，每個人都要自己從 GroupLens 下載。</li>
+      <li>zip 檔不用解壓縮。可以直接拖入 zip，也可以拖入裡面的 <code>ratings.dat</code>。</li>
+      <li>其他可接受的輸入：MovieLens-100K 的 <code>u.data</code>、MovieLens 的 <code>ratings.csv</code>、任何標題列有使用者欄（<code>user</code>、<code>user_id</code>、<code>userId</code> …）、品項欄（<code>item</code>、<code>item_id</code>、<code>movieId</code>、<code>product_id</code>、<code>asin</code> …）與時間欄（<code>timestamp</code>、<code>time</code>、<code>date</code> …）的 CSV/TSV，或是已切分好、標題列為 <code>user,item,ts</code> 的 <code>train.csv</code> + <code>valid.csv</code> + <code>test.csv</code>。</li>
+    </ol>
+  </div>
+
+  <div class="card" id="g-builtin-zh"><h3>方式 B · 執行內建基準方法</h3>
+    <ol class="steps">
+      <li><b>載入資料。</b>打開 <button class="linkbtn" data-go="back:data">1 · 資料</button>，協定維持 <b>A · 全域時間切分</b>，把 <code>ml-1m.zip</code> 拖到虛線框（或點<i>選擇檔案</i>）。頁面會顯示切分大小、SHA-256 檢查碼；大小相符時會顯示「與參考評測軌 MovieLens-1M · A 大小相同」，之後你的執行會和參考結果逐使用者比較。</li>
+      <li><b>執行。</b>打開 <button class="linkbtn" data-go="back:run">2 · 執行／提交</button>，在<i>用內建演算法快速測試</i>選一個演算法。參數已預填為這個評測軌在驗證集上調好的值；下方卡片說明這個方法的設計原理。可以選擇加上 xQuAD 重排序與它的 λ，然後按<b>執行</b>。進度條會顯示擬合與評分的進度。</li>
+      <li><b>看報表。</b>按<i>開啟報表 →</i>，或打開 <button class="linkbtn" data-go="back:report">4 · 報表</button> 並選擇該次執行。</li>
+    </ol>
+    <p class="note">EASE 只在 5,000 個品項以內提供（它要計算品項 × 品項矩陣的反矩陣）。執行紀錄只存在這個瀏覽器裡，要保留請用 <i>3 · 執行紀錄 → 匯出我的執行紀錄</i>。</p>
+  </div>
+
+  <div class="card" id="g-own-zh"><h3>方式 C · 評測你自己的模型</h3>
+    <ol class="steps">
+      <li><b>取得官方切分。</b>可以在 <button class="linkbtn" data-go="back:data">1 · 資料</button> 載入資料，或用 <a href="https://github.com/Rewrite-StarrySky/bigdata_project/blob/main/reclab.py" target="_blank" rel="noopener">reclab.py</a>（只需要 numpy 和 pandas）在 Python 中產生相同的切分。兩者會印出相同的檢查碼，可以確認你用的是官方切分。
+<pre class="code">python reclab.py split ratings.dat --format ml-1m --protocol A --out split_ml1m_A</pre></li>
+      <li><b>誠實地訓練與調參。</b>超參數只能用 <code>train → valid</code> 調整。調好後在 <code>train + valid</code> 上重新訓練，替每位測試使用者對<b>所有</b>品項排序，並排除該使用者在訓練集或驗證集中已有的品項。</li>
+      <li><b>寫出提交檔</b>：每個推薦品項一行，標題列為 <code>user,item,rank</code>，使用資料集的<b>原始</b> id，rank 1 = 最推薦。
+<pre class="code">import reclab
+s = reclab.load_split('split_ml1m_A')
+lists = reclab.topk_lists(scores, s, users, K=50)   # scores: (len(users), n_items)；會排除已看過的品項
+reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
+        <div class="checklist"><b>檢查清單</b>
+          <span>✓ <b>每一位</b>有測試互動的使用者都有清單</span>
+          <span>✓ 每位使用者至少 10 個品項（建議 50 個：指標最多算到 @50）</span>
+          <span>✓ 沒有使用者在訓練集或驗證集中已有的品項</span>
+          <span>✓ 同一份清單中品項不重複、rank 不重複</span>
+          <span>✓ 只用訓練集中出現過的品項</span></div></li>
+      <li><b>（選用）先在本機檢查。</b><code>python reclab.py evaluate split_ml1m_A my_recs.csv</code> 會印出和平台相同的指標。</li>
+      <li><b>上傳。</b>在 <button class="linkbtn" data-go="back:run">2 · 執行／提交</button> 填寫<i>方法名稱</i>（可再填連結、簡短描述、超參數與訓練時間），如果屬實就勾選<i>超參數只在驗證集上調整</i>，選擇檔案後按<b>檢查並評分</b>。有問題會逐行列出，見<a href="#" data-guide="g-errors">錯誤訊息</a>。</li>
+      <li><b>看報表</b>，並到 <button class="linkbtn" data-go="back:runs">3 · 執行紀錄</button> 和 <button class="linkbtn" data-go="leaderboard">排行榜</button> 比較，你的執行會以藍色顯示。</li>
+    </ol>
+  </div>
+
+  <div class="card" id="g-report-zh"><h3>怎麼讀報表</h3>
+    <div class="tablewrap"><table class="t txt">
+      <tr><th>區塊</th><th>告訴你什麼</th></tr>
+      <tr><td>指標卡片</td><td>K = 20 時的 NDCG、Recall、MRR、APLT、Coverage 與 Novelty，附 95% bootstrap 信賴區間，以及和最強參考基準方法相比的變化（▲ 較好、▼ 較差，已考慮該指標是越高越好還是越低越好）。</td></tr>
+      <tr><td>實測優勢與弱點</td><td>依固定規則從數字產生的敘述，每條都附 p 值。這些是量測結果，不是主觀意見。</td></tr>
+      <tr><td>準確度 vs 熱門度偏差</td><td>你的執行在所有執行中的位置：越上面越準確，越右邊長尾品項越多。在虛線 Pareto 前緣上的執行，沒有任何其他執行在兩個軸上同時勝過它。</td></tr>
+      <tr><td>各截斷點的 NDCG／Recall</td><td>優勢在 K = 10、20、50 是否都成立。</td></tr>
+      <tr><td>逐使用者 NDCG@20 分布</td><td>平均值是來自很多使用者稍微變好，還是少數使用者大幅變好；「0」表示前 20 名沒有命中。</td></tr>
+      <tr><td>和每個參考結果比較</td><td>每個指標的相對差異。藍色 = 你的執行較好，紅色 = 較差；顏色深且有 * = Holm 校正後顯著，顏色淡 = 不顯著。滑鼠移到格子上可看 p 值。</td></tr>
+      <tr><td>誰受益、誰受損</td><td>依使用者活躍度與口味類型（小眾／多元／大眾熱門）分組的 NDCG@20。</td></tr>
+      <tr><td>依熱門度十分位的曝光</td><td>推薦位置如何分配在熱門與冷門品項上。</td></tr>
+      <tr><td>測試期間的變化</td><td>同一份清單逐月評分：熱門度移動時，方法的表現能不能維持？</td></tr>
+    </table></div>
+    <p class="foot">每個指標的定義與出處在 <button class="linkbtn" data-go="metrics">指標與協定</button>。報表工具列的<i>匯出 Markdown</i>／<i>匯出 CSV</i> 可以保存數字。</p>
+  </div>
+
+  <div class="card" id="g-errors-zh"><h3>錯誤訊息與處理方式</h3>
+    <div class="tablewrap"><table class="t txt">
+      <tr><th>訊息</th><th>原因與處理方式</th></tr>
+      <tr><td>請先載入資料集（步驟 1）</td><td>評分需要切分資料來檢查 id 並排除訓練品項。請先在 <i>1 · 資料</i> 載入資料；重新整理頁面後要再載入一次（資料本身不會被儲存）。</td></tr>
+      <tr><td>找不到互動資料檔</td><td>拖入的檔案中沒有 <code>ratings.dat</code>、<code>u.data</code>、<code>ratings.csv</code>，也沒有含使用者、品項與時間欄位的 CSV。</td></tr>
+      <tr><td>無法辨識 … 的欄位</td><td>CSV 標題列必須有使用者、品項與時間欄位（見步驟 0）。MovieLens 檔案也可以在<i>格式</i>手動指定。</td></tr>
+      <tr><td>不是 ZIP 檔／不支援的壓縮方式</td><td>請直接使用從 GroupLens 下載的 zip，或解壓後拖入 <code>ratings.dat</code>。</td></tr>
+      <tr><td>品項 "…" 不在訓練資料的品項目錄中</td><td>id 用錯了：請用資料集的原始 id（不是模型內部的索引），而且只能用訓練集中出現過的品項。</td></tr>
+      <tr><td>rank 必須是正整數</td><td>第三欄必須是 1、2、3 …（1 = 最推薦）。請檢查分隔符號（逗號或 tab）與欄位順序 <code>user,item,rank</code>。</td></tr>
+      <tr><td>… 位評測使用者中有 … 位沒有清單</td><td>每位有測試互動的使用者都需要一份清單。請替所有人產生清單，不要只做抽樣。</td></tr>
+      <tr><td>每位使用者的清單至少要有 10 個品項</td><td>最短的清單太短。所有清單會被截到最短清單的長度，所以請讓每位使用者的清單一樣長（建議 50）。</td></tr>
+      <tr><td>品項 … 已在使用者 … 的訓練資料中</td><td>取 top K 前要先排除每位使用者在訓練集<b>和</b>驗證集中的品項（<code>reclab.topk_lists</code> 會幫你做）。</td></tr>
+      <tr><td>在 rank … 有兩個品項／品項 … 出現兩次</td><td>每位使用者的每個 rank、每個品項都只能出現一次。</td></tr>
+      <tr><td>… 行的使用者不在這個切分中（警告）</td><td>這些行會被忽略，通常沒關係；如果被忽略的很多，請確認用的是同一個切分與原始 id。</td></tr>
+      <tr><td>沒有大小相同的參考評測軌</td><td>你的切分和官方的不同（協定不同、檔案不同或資料被修改過）。仍然可以使用，但只能和你自己在這份資料上執行的基準方法比較。</td></tr>
+      <tr><td>EASE … 只在 5,000 個品項以內提供</td><td>品項較多時請改用其他基準方法。</td></tr>
+    </table></div>
+  </div>
+
+  <div class="card" id="g-faq-zh"><h3>常見問題</h3>
+    <dl class="faq">
+      <dt>我的資料或模型輸出會被傳到別的地方嗎？</dt><dd>不會。檔案在這個分頁裡讀取、切分與評分，你的執行紀錄存在這個瀏覽器的儲存空間（IndexedDB）。清除網站資料會一併刪除，請先在 <i>3 · 執行紀錄</i> 匯出。</dd>
+      <dt>為什麼用時間切分（協定 A）？</dt><dd>熱門度會隨時間漂移。隨機切分讓訓練資料看得到未來，可能讓某些方法看起來比實際更好（見 <button class="linkbtn" data-go="back:case">個案研究</button>）。協定 B（隨機切分）是為了和使用隨機切分的論文比較而提供。</dd>
+      <dt>為什麼我的結果沒有出現在所有人都看得到的排行榜上？</dt><dd>RecLab 沒有伺服器：你的執行紀錄只有你的瀏覽器看得到。要分享請在 <i>3 · 執行紀錄</i> 匯出 JSON，別人可以匯入。</dd>
+      <dt>可以用其他資料集嗎？</dt><dd>可以，任何含使用者、品項與時間欄位的 CSV 都行。它會用相同的協定切分；因為沒有對應的參考評測軌，請和你自己在這份資料上執行的基準方法比較。</dd>
+    </dl>
+  </div>
+  </div>
 </section>
 
 <!-- ======================================================= WORKSPACE -->
@@ -238,7 +346,7 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
 
 <section class="tab" id="tab-run">
   <h2>2 · Run a built-in algorithm or submit your own lists</h2>
-  <p class="lead">Left: upload your model's ranked lists (<a href="#" data-guide="g-own">file format and checklist</a>). Right: run one of the platform's baselines in this tab.</p>
+  <p class="lead" data-zh="左邊：上傳你的模型排序好的推薦清單（&lt;a href=&quot;#&quot; data-guide=&quot;g-own&quot;&gt;檔案格式與檢查清單&lt;/a&gt;）。右邊：在這個分頁執行平台內建的基準方法。">Left: upload your model's ranked lists (<a href="#" data-guide="g-own">file format and checklist</a>). Right: run one of the platform's baselines in this tab.</p>
   <div id="runneeds" class="note"></div>
   <div class="evgrid">
     <div class="panel">

@@ -12,7 +12,7 @@
   --shadow: 0 1px 2px rgba(16, 24, 40, .05);
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--text); font: 14.5px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 14.5px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Noto Sans CJK TC", sans-serif; }
 a { color: var(--accent-ink); }
 code { background: #f2f4f7; border: 1px solid var(--line); padding: 0 .3em; border-radius: 4px; font-size: .88em; }
 button, select, input { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line2); border-radius: 8px; padding: .38em .75em; }
@@ -225,3 +225,13 @@ dl.faq dt { font-weight: 600; margin-top: .8rem; } dl.faq dd { margin: .25rem 0 
 .tour-btns { display: flex; gap: .5rem; align-items: center; } .tour-btns span { flex: 1; }
 .tour-btns button[data-t="skip"] { border: 0; background: none; color: var(--muted); padding-left: 0; }
 #tab-guide .card { scroll-margin-top: 72px; }
+
+/* languages: [data-l] blocks show only in their language; switch in the top bar */
+html[lang="zh-Hant"] [data-l="en"], html:not([lang="zh-Hant"]) [data-l="zh"] { display: none !important; }
+.langsw { display: inline-flex; border: 1px solid var(--line2); border-radius: 8px; overflow: hidden; }
+.langsw button { border: 0; border-radius: 0; padding: .38em .65em; background: var(--surface); color: var(--muted); font-weight: 600; }
+.langsw button + button { border-left: 1px solid var(--line2); }
+.langsw button.on { background: var(--accent); color: #fff; }
+.global { flex-wrap: wrap; justify-content: flex-end; }
+.global label, .global button { white-space: nowrap; }
+@media (max-width: 700px) { .global select { min-width: 0; max-width: 11rem; } }
