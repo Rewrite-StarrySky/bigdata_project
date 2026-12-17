@@ -1,0 +1,82 @@
+/* RecLab display page: layout on top of ../style.css (same tokens, cards, tiles, tables, tooltip, language menu).
+   Series colours are fixed per method: Ours = --s1, DDC = --s2, RecentPop = --s3, MF = --grey. */
+:root { --hit: #0aac23; --hit-soft: #e7f7ea; }
+
+.dtop { gap: .9rem 1.2rem; }
+.dbrand { display: flex; gap: .65rem; align-items: center; }
+.dbrand b { font-size: 1.02rem; display: block; letter-spacing: -.01em; } .dbrand .dsub { color: var(--text2); font-weight: 600; }
+.dbrand small { color: var(--muted); font-size: .74rem; display: block; line-height: 1.3; }
+#dtabs { display: flex; gap: .25rem; flex-wrap: wrap; }
+#dtabs button { border: 0; background: transparent; color: var(--text2); padding: .42em .8em; border-radius: 7px; font-weight: 500; }
+#dtabs button:hover { background: #f2f4f7; color: var(--text); }
+#dtabs button.on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.linkbtn { font-size: .85rem; white-space: nowrap; }
+
+.dmain { max-width: 1480px; margin: 0 auto; padding: 1.2rem 1.6rem 3rem; }
+.dtab { display: none; } .dtab.on { display: block; }
+.dloading { padding: 3rem; text-align: center; color: var(--muted); }
+.dloading.off { display: none; }
+.dgrid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 1rem; align-items: start; }
+.dgrid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.dside { display: grid; gap: 1rem; }
+.card > h3 { margin-top: 0; }
+
+.drow { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; margin-bottom: .6rem; }
+.drow label { white-space: nowrap; }
+.drow select#user { max-width: 30rem; min-width: 0; }
+.stepper button { white-space: nowrap; }
+.stepper { display: flex; align-items: center; gap: .45rem; margin-left: auto; }
+.stepper b { font-size: 1.35rem; letter-spacing: -.02em; min-width: 6.6rem; text-align: center; font-variant-numeric: tabular-nums; }
+.engdesc { margin: .1rem 0 .7rem; font-size: .85rem; color: var(--text2); }
+.engdesc i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: .4em; vertical-align: -1px; }
+
+/* movie cards: colour block + initials (no posters) */
+.mgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem; }
+.mcard { position: relative; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); overflow: hidden; min-width: 0; }
+.mcard .blk { height: 46px; display: flex; align-items: center; padding: 0 .6rem; color: #fff; font-weight: 800; letter-spacing: .02em;
+  background: linear-gradient(120deg, hsl(var(--h) 55% 46%), hsl(calc(var(--h) + 40) 60% 58%)); }
+.mcard .rk { position: absolute; top: 5px; right: 7px; font-size: .7rem; color: rgba(255,255,255,.9); font-weight: 700; }
+.mcard .ttl { font-size: .82rem; font-weight: 600; padding: .4rem .55rem .1rem; line-height: 1.3; height: calc(2.6em + .5rem); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.mcard .tags { display: flex; gap: .3rem; flex-wrap: wrap; padding: .15rem .55rem .5rem; }
+.tg { font-size: .68rem; font-weight: 600; padding: .05em .45em; border-radius: 4px; border: 1px solid var(--line2); color: var(--text2); background: var(--surface2); white-space: nowrap; }
+.tg.pop { color: #9a3412; border-color: #fed7aa; background: #fff7ed; }
+.tg.tail { color: #5b21b6; border-color: #ddd6fe; background: #f5f3ff; }
+.tg.up { color: var(--good-ink); border-color: #b7e4c0; background: #effaf1; }
+.tg.down { color: var(--text2); }
+.mcard.hit { border: 2px solid var(--hit); box-shadow: 0 0 0 3px var(--hit-soft); }
+.mcard .chk { position: absolute; top: 9px; right: 8px; width: 24px; height: 24px; border-radius: 50%; background: var(--hit); color: #fff; display: grid; place-items: center; font-size: .8rem; font-weight: 800; box-shadow: 0 0 0 2px #fff; }
+.mcard.hit .rk { display: none; }
+
+.ukpi { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin-top: .9rem; }
+.ukpi .tile .v, .skpi .tile .v { font-size: 1.35rem; }
+.skpi { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .5rem 0 .4rem; }
+.skpi .tile { padding: .55rem .7rem; } .skpi .tile .k { font-size: .7rem; }
+.tile .sw { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: .35em; }
+.pill { display: inline-block; font-size: .78rem; font-weight: 600; background: var(--accent-soft); color: var(--accent-ink); border-radius: 999px; padding: .05em .6em; margin-left: .3rem; }
+.drange { width: 100%; accent-color: var(--accent); }
+.drange.wide { width: min(36rem, 60vw); }
+.rhoticks { display: flex; justify-content: space-between; font-size: .74rem; color: var(--muted); margin-top: .15rem; }
+
+.dash { margin-top: 1rem; }
+.dashhead { display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; }
+.dashhead .sub { color: var(--muted); font-size: .8rem; margin: 0; max-width: 80ch; }
+.dashgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 1rem; margin-top: .6rem; align-items: start; }
+.tablewrap { overflow-x: auto; }
+table.t tr.ours td { color: var(--accent-ink); font-weight: 600; }
+table.t td.l { text-align: left; }
+
+.tmgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem; }
+.tmgrid h4 { margin: .3rem 0 .4rem; font-size: .88rem; color: var(--text2); }
+.tmlist { margin: 0; padding-left: 1.6rem; font-size: .88rem; }
+.tmlist li { padding: .2rem 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: .6rem; }
+.tmlist li span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tmlist li.new { background: var(--accent-soft); font-weight: 600; }
+.honest ul { margin: .3rem 0 0; padding-left: 1.2rem; } .honest li { margin: .35rem 0; color: var(--text2); }
+.big { font-size: 1.6rem; font-weight: 700; }
+
+@media (max-width: 1180px) { .dgrid, .dashgrid, .dgrid2 { grid-template-columns: minmax(0, 1fr); } .mgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .dmain { padding: 1rem; } .mgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tmgrid { grid-template-columns: minmax(0, 1fr); }
+  .stepper { margin-left: 0; flex-wrap: wrap; } .stepper b { min-width: 0; font-size: 1.15rem; } .global { margin-left: 0; }
+  .drow label:has(#user) { display: flex; width: 100%; } .drow select#user { flex: 1; max-width: none; width: 0; }
+}
