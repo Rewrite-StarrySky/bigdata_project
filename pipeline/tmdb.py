@@ -14,7 +14,7 @@ article moved to the front, restricted to the release year; if nothing is found,
 title in parentheses, then no year. Responses are cached in pipeline/cache/tmdb_cache.json (not committed), and every
 match is listed in pipeline/cache/tmdb_matches.csv for checking by hand.
 """
-import argparse, concurrent.futures as cf, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, concurrent.futures as cf, difflib, json, os, re, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request
 import pandas as pd
 import common as C
 
@@ -45,7 +45,13 @@ def parse(title):
 
 class Client:
     def __init__(self, token):
-        self.h = {'Authorization': f'Bearer {token}', 'accept': 'application/json'}
+        # the long "API Read Access Token" (a JWT, starts with eyJ) goes in the header; the short v3 "API Key" in the URL
+        self.h = {'accept': 'application/json'}
+        self.auth = {}
+        if token.startswith('eyJ'):
+            self.h['Authorization'] = f'Bearer {token}'
+        else:
+            self.auth = {'api_key': token}
         self.cache = json.load(open(CACHE, encoding='utf-8')) if os.path.exists(CACHE) else {}
 
     def search(self, q, year=None):
@@ -55,19 +61,23 @@ class Client:
         params = {'query': q, 'include_adult': 'false', 'language': 'en-US', 'page': 1}
         if year:
             params['primary_release_year'] = year
-        url = API + '?' + urllib.parse.urlencode(params)
+        url = API + '?' + urllib.parse.urlencode({**params, **self.auth})
         for attempt in range(6):
             try:
                 with urllib.request.urlopen(urllib.request.Request(url, headers=self.h), timeout=20) as r:
                     res = json.load(r)['results'][:5]
                 break
             except urllib.error.HTTPError as e:
+                e.close()                                   # an unclosed error response keeps its socket open
                 if e.code == 401:
                     sys.exit('TMDB refused the token (401). Use the "API Read Access Token" from themoviedb.org -> Settings -> API.')
                 if e.code == 429 or e.code >= 500:
-                    time.sleep(1 + attempt); continue
+                    wait = float(e.headers.get('Retry-After') or 0) or 1 + attempt
+                    print(f'  TMDB {e.code}, retrying in {wait:.0f}s', file=sys.stderr, flush=True)
+                    time.sleep(wait); continue
                 raise
-            except urllib.error.URLError:
+            except (urllib.error.URLError, OSError) as e:      # includes timeouts
+                print(f'  network error ({e}), retrying', file=sys.stderr, flush=True)
                 time.sleep(1 + attempt)
         else:
             raise RuntimeError(f'TMDB search failed: {q!r}')
@@ -78,7 +88,36 @@ class Client:
 
     def save(self):
         os.makedirs(os.path.dirname(CACHE), exist_ok=True)
-        json.dump(self.cache, open(CACHE, 'w', encoding='utf-8'), ensure_ascii=False)
+        snap = dict(self.cache)                            # workers keep adding while this writes
+        with open(CACHE, 'w', encoding='utf-8') as f:
+            json.dump(snap, f, ensure_ascii=False)
+
+
+def norm(t):
+    """'Prêt-à-Porter' -> 'pretaporter', '8½' -> '812': letters and digits only, accents dropped"""
+    t = unicodedata.normalize('NFKD', str(t)).encode('ascii', 'ignore').decode().lower()
+    return re.sub(r'[^a-z0-9]', '', t)
+
+
+def fits(q, r):
+    """how well a TMDB title r fits the query q (0..1); TMDB's search also returns loosely related titles
+    ('Seven' -> 'Seven Sundays', making-of shorts), so a result is only used when its title really matches"""
+    a, b = norm(q), norm(r)
+    if not a or not b:
+        return 0.0
+    if a == b:
+        return 1.0
+    if len(b) >= 6 and b in a:                                  # 'Star Wars' for 'Star Wars: Episode IV - A New Hope'
+        return 0.9
+    if str(r).lower().startswith(str(q).lower() + ':'):        # 'My Left Foot: The Story of Christy Brown'
+        return 0.9
+    m = re.match(r"^(.+?)(?:'s|:)\s+(.+)$", str(r))             # "National Lampoon's Vacation", 'Martin Lawrence: You So Crazy'
+    if m and norm(m.group(2)) == a and 'making of' not in str(r).lower():
+        return 0.9
+    return difflib.SequenceMatcher(None, a, b).ratio()
+
+
+FIT = 0.85
 
 
 def match(cl, title):
@@ -91,8 +130,10 @@ def match(cl, title):
     tries += [(name, None, 'title only')] + ([(alt, None, 'alt only')] if alt else [])
     for q, y, how in tries:
         res = cl.search(q, y)
-        if res:
-            best = next((r for r in res if r['poster']), res[0])
+        scored = [(max(fits(name, r['title']), fits(alt, r['title']) if alt else 0), bool(r['poster']), -k, r) for k, r in enumerate(res)]
+        scored = [x for x in scored if x[0] >= FIT]
+        if scored:
+            best = max(scored, key=lambda x: x[:3])[3]               # best title fit, then has a poster, then TMDB's order
             return {'tmdb': best['id'], 'poster': best['poster'], 'tmdb_title': best['title'], 'tmdb_date': best['date'],
                     'how': how, 'query': q}
     return {'tmdb': None, 'poster': None, 'tmdb_title': None, 'tmdb_date': None, 'how': 'not found', 'query': name}
@@ -102,15 +143,24 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--handoff', default=None); a = ap.parse_args()
     token = os.environ.get('TMDB_READ_TOKEN', '').strip()
     if not token:
-        sys.exit('Set TMDB_READ_TOKEN first (the "API Read Access Token" from themoviedb.org -> Settings -> API).')
+        sys.exit('Set TMDB_READ_TOKEN first (the "API Read Access Token" or the "API Key" from themoviedb.org -> Settings -> API).')
     C.setup(a.handoff)
     tt = pd.read_csv(os.path.join(C.ROOT, 'data', 'ml1m_item_titles.csv'))
-    cl = Client(token); rows = [None] * len(tt); t0 = time.time()
-    with cf.ThreadPoolExecutor(8) as ex:
+    cl = Client(token)
+    try:                                                    # check the key once before starting 3,000+ searches
+        with urllib.request.urlopen(urllib.request.Request('https://api.themoviedb.org/3/configuration?' + urllib.parse.urlencode(cl.auth), headers=cl.h), timeout=20):
+            pass
+    except urllib.error.HTTPError as e:
+        e.close()
+        sys.exit(f'TMDB refused the key ({e.code}). Use the "API Read Access Token" or the "API Key" from themoviedb.org -> Settings -> API.')
+    print('TMDB key accepted', flush=True)
+    rows = [None] * len(tt); t0 = time.time()
+    print(f'matching {len(tt)} titles with TMDB (progress every 100; responses are cached, so a rerun resumes)', flush=True)
+    with cf.ThreadPoolExecutor(4) as ex:
         futs = {ex.submit(match, cl, t): k for k, t in enumerate(tt.title)}
         for n, f in enumerate(cf.as_completed(futs), 1):
             rows[futs[f]] = f.result()
-            if n % 250 == 0:
+            if n % 100 == 0:
                 print(f'  {n}/{len(tt)}  {time.time() - t0:.0f}s', flush=True); cl.save()
     cl.save()
     df = pd.concat([tt, pd.DataFrame(rows)], axis=1)

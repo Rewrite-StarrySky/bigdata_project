@@ -114,7 +114,7 @@ function poster(i, r, truth, t) {
       ${src ? `<img src="${src}" alt="${esc(title)}" loading="lazy" onerror="this.remove()">` : ''}
       ${hit ? '<span class="chk">✓</span>' : ''}
     </div>
-    <div class="pmeta"><span class="badge ${head ? 'pop' : 'niche'}">${head ? tr('POPULAR', '熱門') : tr('NICHE', '冷門')}</span>${spark(i, t)}</div>
+    <div class="pmeta"><span class="badge ${head ? 'pop' : 'niche'}">${head ? tr('POPULAR', '熱門') : tr('NICHE', '冷門')}</span>${trd ? `<span class="trend ${trd > 0 ? 'up' : 'down'}">${trd > 0 ? tr('↑ rising', '↑ 變紅') : tr('↓ fading', '↓ 退燒')}</span>` : ''}${spark(i, t)}</div>
   </div>`;
 }
 function chips(L, truth) {
@@ -170,8 +170,8 @@ function renderPlatform() {
   $('#dp-ucum').innerHTML = ['MF', 'DDC', 'RecentPop', 'Ours'].map(e => `<div class="tile"><div class="k"><span class="sw" style="background:${COL[e]}"></span>${e === 'MF' ? bbName() : e === 'Ours' ? `Ours ρ=${S.rho.toFixed(2)}` : e}</div><div class="v">${L[e] ? cum[e] : '—'}</div><div class="s">${tr(`this user's hits up to ${stepLabel(t)}`, `這位使用者到 ${stepLabel(t)} 累積命中`)}</div></div>`).join('');
   const posters = D.tmdb && Object.keys(D.tmdb.items || {}).length;
   $('#dp-pfoot').innerHTML = tr(
-    `✓ = the user really watched it ${thisStep()} (lists are made at its start, excluding everything watched before). The line under each title is its recent popularity; orange = rising. Models are trained once; Ours only re-counts what is popular each step. <b>${S.order === 'showcase' ? 'Showcase order: users with the biggest gain of Ours come first; use Random user for a typical case.' : 'Users listed by id.'}</b> ${D.meta.users.length} sample users of ${fmt(D.meta.test_users)} test users; seed 0. Popular = top 20% of titles by train+valid interactions (RecLab's long-tail metrics use another cut: the titles that make up 80% of interactions).`,
-    `✓ = 這位使用者${thisStep()}真的看了（清單在這期開始時產生，並排除之前看過的）。片名下的折線是最近熱門度，橘色 = 正在變紅。模型只訓練一次；Ours 只是每期重新計算現在什麼熱門。<b>${S.order === 'showcase' ? '精選排序：Ours 多命中最多的使用者排在前面；按「隨機使用者」看一般情況。' : '依使用者編號排序。'}</b>共 ${D.meta.users.length} 位抽樣使用者（全部 ${fmt(D.meta.test_users)} 位測試使用者），seed 0。熱門 = 依訓練＋驗證互動數排前 20% 的電影（RecLab 的長尾指標用另一個切法：占 80% 互動的熱門品項）。`) +
+    `✓ = the user really watched it ${thisStep()} (lists are made at its start, excluding everything watched before). ↑ rising / ↓ fading: its count over the latest window went up / down by at least 10% (and 2 interactions) since the previous step; the line is its recent popularity. Models are trained once; Ours only re-counts what is popular each step. <b>${S.order === 'showcase' ? 'Showcase order: users with the biggest gain of Ours come first; use Random user for a typical case.' : 'Users listed by id.'}</b> ${D.meta.users.length} sample users of ${fmt(D.meta.test_users)} test users; seed 0. Popular = top 20% of titles by train+valid interactions (RecLab's long-tail metrics use another cut: the titles that make up 80% of interactions).`,
+    `✓ = 這位使用者${thisStep()}真的看了（清單在這期開始時產生，並排除之前看過的）。↑ 變紅／↓ 退燒：最近時間窗的互動數比上一期多／少至少 10%（且至少 2 筆）；折線是最近的熱門度。模型只訓練一次；Ours 只是每期重新計算現在什麼熱門。<b>${S.order === 'showcase' ? '精選排序：Ours 多命中最多的使用者排在前面；按「隨機使用者」看一般情況。' : '依使用者編號排序。'}</b>共 ${D.meta.users.length} 位抽樣使用者（全部 ${fmt(D.meta.test_users)} 位測試使用者），seed 0。熱門 = 依訓練＋驗證互動數排前 20% 的電影（RecLab 的長尾指標用另一個切法：占 80% 互動的熱門品項）。`) +
     (posters ? ' ' + tr('Movie posters from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.', '電影海報來自 TMDB。本產品使用 TMDB API，但未經 TMDB 背書或認證。') : '');
   renderReplay();
 }

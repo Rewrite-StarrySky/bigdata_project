@@ -47,7 +47,11 @@
 #tab-display .badge { font-size: .66rem; font-weight: 700; letter-spacing: .04em; padding: .12em .5em; border-radius: 5px; white-space: nowrap; }
 #tab-display .badge.pop { color: var(--accent-ink); background: var(--accent-soft); }
 #tab-display .badge.niche { color: #9a3412; background: #fff1e7; }
-#tab-display .spark { flex: none; }
+#tab-display .spark { flex: none; margin-left: auto; }
+#tab-display .pmeta { flex-wrap: wrap; justify-content: flex-start; row-gap: .2rem; }
+#tab-display .trend { font-size: .66rem; font-weight: 700; padding: .12em .4em; border-radius: 5px; white-space: nowrap; }
+#tab-display .trend.up { color: var(--warn); background: #fff4e5; }
+#tab-display .trend.down { color: var(--text2); background: #f2f4f7; }
 
 /* KPI tiles */
 #tab-display .ukpi { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin-top: 1.1rem; }
