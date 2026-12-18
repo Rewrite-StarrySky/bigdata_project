@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RecLab · open benchmark for recommendation algorithms</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="display/display.css">
 </head>
 <body>
 <aside class="side">
@@ -13,6 +14,8 @@
     <div><b>RecLab</b><small>Recommender evaluation platform</small></div>
   </div>
   <nav id="tabs">
+    <div class="navgroup">Display</div>
+    <button data-tab="display" data-mode="front"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/></svg>Recommendation display</button>
     <div class="navgroup">Platform</div>
     <button data-tab="guide" data-mode="front"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/></svg>Getting started</button>
     <button data-tab="overview" data-mode="front" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Overview</button>
@@ -423,6 +426,81 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
   <p class="sub">TailRecall and HeadGap are the project's own diagnostics, not platform metrics; they are shown here only. The project's lists are also on the leaderboard as course-project entries.</p>
   <div class="chartbox" id="casechart"></div>
   <div id="casediag"></div></div>
+</section>
+<section class="tab" id="tab-display">
+  <h2><span data-l="en">Recommendation display</span><span data-l="zh">推薦展示</span></h2>
+  <p class="lead"><span data-l="en">A fictional streaming front end: the same user, served by MF, DDC (KDD 2026), ours and a recent-popularity baseline, month by month. Recommendations are computed live in this browser; the Dashboard below shows the same methods on the RecLab benchmark.</span><span data-l="zh">示範用的虛構串流平台：同一位使用者，分別由 MF、DDC（KDD 2026）、我們的方法和「只推最近熱門」對照組推薦，逐月前進。推薦在這個瀏覽器即時計算；下方 Dashboard 是同一批方法在 RecLab 評測平台上的結果。</span></p>
+  <div class="bar">
+    <div class="seg" id="dp-panes"><button data-pane="platform" class="on"><span data-l="en">① Platform</span><span data-l="zh">① 平台</span></button><button data-pane="drift"><span data-l="en">② Popularity moves</span><span data-l="zh">② 熱門度在變</span></button><button data-pane="results"><span data-l="en">③ Results</span><span data-l="zh">③ 結果</span></button></div>
+    <div class="seg" id="dp-ds"><button data-ds="ml1m" class="on">MovieLens-1M</button><button data-ds="douban">Douban</button></div>
+    <label><span data-l="en">Backbone</span><span data-l="zh">底座模型</span> <select id="dp-bb"><option value="mf">MF</option><option value="lightgcn">LightGCN</option></select></label>
+  </div>
+  <div id="dp-loading" class="hint"></div>
+
+  <div class="dpane on" id="dp-pane-platform">
+    <div class="card dcontrols">
+      <div class="drow">
+        <label><span data-l="en">User</span><span data-l="zh">使用者</span> <select id="dp-user"></select></label>
+        <button id="dp-rnd"><span data-l="en">Random user</span><span data-l="zh">隨機使用者</span></button>
+        <label><span data-l="en">Order</span><span data-l="zh">排序</span> <select id="dp-order"><option value="showcase"></option><option value="id"></option></select></label>
+      </div>
+      <div class="drow">
+        <span class="dlab"><span data-l="en">Before =</span><span data-l="zh">對照組</span></span>
+        <div class="seg" id="dp-base"><button data-e="MF" class="on">MF</button><button data-e="DDC">DDC</button><button data-e="RecentPop">RecentPop</button></div>
+        <span class="dlab">ρ</span><input type="range" id="dp-rho" min="0" max="1" step="0.05" value="1" class="drange"><span class="pill" id="dp-rhoval"></span>
+        <div class="stepper"><button id="dp-first">↺</button><button id="dp-prev">◀</button><b id="dp-step"></b><button id="dp-next" class="primary"></button><button id="dp-play"></button></div>
+      </div>
+      <p id="dp-userline" class="hint"></p>
+    </div>
+    <div class="dgrid">
+      <div class="card">
+        <div class="rowhead"><h3 id="dp-beforettl" class="before"></h3><div class="chips" id="dp-beforechips"></div></div>
+        <div id="dp-before" class="prow"></div>
+        <div class="rowhead"><h3 id="dp-afterttl" class="after"></h3><div class="chips" id="dp-afterchips"></div></div>
+        <div id="dp-after" class="prow"></div>
+        <div id="dp-ucum" class="tiles ukpi"></div>
+        <p id="dp-pfoot" class="foot"></p>
+      </div>
+      <div class="dside">
+        <div class="card">
+          <h3><span data-l="en">Cumulative hits · all test users</span><span data-l="zh">累積命中數 · 全部測試使用者</span></h3>
+          <div id="dp-cumlegend" class="legend"></div><div id="dp-cumchart"></div>
+          <div id="dp-cumkpi" class="tiles skpi"></div>
+          <p id="dp-cumnote" class="foot"></p>
+        </div>
+        <div class="card">
+          <h3><span data-l="en">Long-tail exposure ρ</span><span data-l="zh">冷門曝光度 ρ</span></h3>
+          <div class="rhoticks"><span data-l="en">0 accuracy first</span><span data-l="zh">0 準確優先</span><span data-l="en">1 match the user</span><span data-l="zh">1 照使用者口味</span></div>
+          <p class="foot" id="dp-rhonote"></p>
+        </div>
+      </div>
+    </div>
+    <div class="card dash">
+      <div class="dashhead"><div><h3><span data-l="en">Dashboard · the same methods on the RecLab benchmark</span><span data-l="zh">Dashboard · 同一批方法在 RecLab 評測平台的結果</span></h3><p class="sub" id="dp-dashsub"></p></div><div class="seg" id="dp-mseg"></div></div>
+      <div class="dashgrid"><div id="dp-dashchart"></div><div id="dp-dashtable" class="tablewrap"></div></div>
+      <p class="foot" id="dp-dashfoot"></p>
+    </div>
+  </div>
+
+  <div class="dpane" id="dp-pane-drift">
+    <p class="lead" id="dp-driftlead"></p>
+    <div class="card">
+      <h3><span data-l="en">A · Popularity time machine</span><span data-l="zh">A · 熱門度時光機</span></h3>
+      <div class="drow"><input type="range" id="dp-tm" min="0" value="0" class="drange wide"><b id="dp-tmlabel"></b></div>
+      <div class="tmgrid"><div><h4 id="dp-tmfirst"></h4><ol id="dp-tmA" class="tmlist"></ol></div><div><h4 id="dp-tmsel"></h4><ol id="dp-tmB" class="tmlist"></ol></div></div>
+      <p class="foot" id="dp-tmfoot"></p>
+    </div>
+    <div class="dgrid2">
+      <div class="card"><h3><span data-l="en">B · The popularity direction learned in training goes stale</span><span data-l="zh">B · 訓練時學到的熱門方向逐漸失效</span></h3><div id="dp-h1legend" class="legend"></div><div id="dp-h1chart"></div><p class="foot" id="dp-h1foot"></p></div>
+      <div class="card"><h3><span data-l="en">C · Only the split changed: DDC on its own Tmall data</span><span data-l="zh">C · 只換切分方式：DDC 在自己的 Tmall 資料上</span></h3><div id="dp-tmallbig" class="tiles"></div><div id="dp-tmalltable" class="tablewrap"></div><p class="foot" id="dp-tmallfoot"></p></div>
+    </div>
+  </div>
+
+  <div class="dpane" id="dp-pane-results">
+    <div class="card"><h3 id="dp-reptitle"></h3><div id="dp-reptable" class="tablewrap"></div><p class="foot" id="dp-repfoot"></p></div>
+    <div class="card"><h3 id="dp-seedtitle"></h3><div id="dp-seedtable" class="tablewrap"></div><p class="foot" id="dp-seedfoot"></p></div>
+    <div class="card honest"><h3><span data-l="en">Read this before claiming a win</span><span data-l="zh">說「我們比較好」之前要知道的事</span></h3><ul id="dp-honest"></ul></div>
+  </div>
 </section>
 </main>
 </div>

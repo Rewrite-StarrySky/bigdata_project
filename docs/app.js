@@ -615,7 +615,7 @@ async function renderCase() {
 }
 
 // ------------------------------------------------------------------------------------------------ navigation
-const FRONT = ['guide', 'overview', 'benchmarks', 'leaderboard', 'metrics'], BACK = ['data', 'run', 'runs', 'report', 'inspector', 'case'];
+const FRONT = ['display', 'guide', 'overview', 'benchmarks', 'leaderboard', 'metrics'], BACK = ['data', 'run', 'runs', 'report', 'inspector', 'case'];
 function show(tab) {
   S.tab = tab; S.mode = FRONT.includes(tab) ? 'front' : 'back';
   document.body.classList.toggle('back', S.mode === 'back');
@@ -623,7 +623,7 @@ function show(tab) {
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $$('.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + tab));
   const btn = $(`#tabs button[data-tab="${tab}"]`);
-  $('#crumb').innerHTML = `${T(S.mode === 'back' ? (tab === 'case' ? 'Research' : 'Workspace') : 'Platform')} / <b>${esc(btn?.textContent.trim() || tab)}</b>`;
+  $('#crumb').innerHTML = `${T(S.mode === 'back' ? (tab === 'case' ? 'Research' : 'Workspace') : tab === 'display' ? 'Display' : 'Platform')} / <b>${esc(btn?.textContent.trim() || tab)}</b>`;
   window.scrollTo(0, 0);
   const h = S.mode === 'back' ? `#workspace/${tab}` : `#${tab}`;
   if (location.hash !== h) history.replaceState(null, '', h);
@@ -631,7 +631,9 @@ function show(tab) {
 }
 function render() {
   ({ overview: renderOverview, benchmarks: renderBenchmarks, leaderboard: renderLeaderboard, metrics: renderMetrics, data: renderData,
-    run: () => { renderRunNeeds(); renderAlgoForm(); }, runs: renderRuns, report: renderReport, inspector: renderInspector, case: renderCase }[S.tab])?.();
+    run: () => { renderRunNeeds(); renderAlgoForm(); }, runs: renderRuns, report: renderReport, inspector: renderInspector, case: renderCase,
+    // the display page is its own module (docs/display/), loaded on first visit so the rest of the site stays light
+    display: () => import('./display/display.js').then(m => m.renderDisplay()).catch(err => { $('#dp-loading').textContent = err.message; }) }[S.tab])?.();
 }
 function fromHash() {
   const h = location.hash.replace(/^#/, ''), tab = h.startsWith('workspace/') ? h.slice(10) : h;

@@ -23,7 +23,7 @@ export const ZH = {
   'Recommender evaluation platform': '推薦系統評測平台', 'Platform': '平台', 'Getting started': '新手指南', 'Overview': '總覽',
   'Benchmarks': '評測基準', 'Leaderboard': '排行榜', 'Metrics & protocol': '指標與協定', 'Workspace': '工作區', '1 · Data': '1 · 資料',
   '2 · Run / submit': '2 · 執行／提交', '3 · Runs': '3 · 執行紀錄', '4 · Report': '4 · 報表', 'Inspector': '逐使用者檢視', 'Research': '研究',
-  'Case study': '個案研究', 'Runs locally in this browser.': '全部在這個瀏覽器內執行。', 'No data leaves your machine.': '資料不會離開你的電腦。',
+  'Case study': '個案研究', 'Display': '展示', 'Recommendation display': '推薦展示', 'Runs locally in this browser.': '全部在這個瀏覽器內執行。', 'No data leaves your machine.': '資料不會離開你的電腦。',
   'Track': '評測軌', 'Tour': '導覽', 'Take the interactive tour': '開始互動導覽', 'Loading…': '載入中…',
   // overview
   'Open benchmark · top-N recommendation': '開放評測 · Top-N 推薦',

@@ -1,5 +1,5 @@
-// RecLab display page: the course project's in-browser engine, restored unchanged from commit 83d3d21 (only the
-// poster loading below is switched off). Checked against the Python lists by display/test.html.
+// RecLab display page: the course project's in-browser engine, restored unchanged from commit 83d3d21.
+// Checked against the Python lists by display/test.html.
 // Recommendation engine that runs in the browser. Mirrors pipeline/export.py (ref_rank / ref_lists), which mirrors
 // src/trp.py, src/ctrp.py and src/eval2.py:
 //   MF      score = u . i
@@ -35,8 +35,8 @@ export class Dataset {
       d.bb[bb] = { ...meta.backbones[bb], I, U, Ud };
     }
     [d.static, d.replay] = await Promise.all([json(`${base}/static.json`), json(`${base}/replay.json`)]);
-    // posters (pipeline/tmdb.py) are not shipped with the display page: cards use a colour block and initials
-    d.tmdb = null;
+    // posters: pipeline/tmdb.py fills tmdb.json (the committed file is an empty placeholder); only datasets with titles
+    d.tmdb = meta.titles ? await json(`${base}/tmdb.json`).catch(() => null) : null;
     return d;
   }
 
