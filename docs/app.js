@@ -14,12 +14,14 @@ const fmt = (m, v) => (v == null || Number.isNaN(v) ? '—' : /^(ARP)/.test(m) ?
 const pct = (x, d = 1) => `${x >= 0 ? '+' : ''}${(100 * x).toFixed(d)}%`;
 const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 3500); };
 const PROTO = { get time() { return tr('A · global time split 80/10/10', 'A · 全域時間切分 80/10/10'); }, get random() { return tr('B · random split 80/10/10 (seed 2020)', 'B · 隨機切分 80/10/10（seed 2020）'); },
+  get loo() { return tr('C · leave-last-out per user', 'C · 每位使用者留最後一筆'); },
   get presplit() { return tr('pre-split files', '已切分好的檔案'); } };
 const COLS = {
   acc: ['NDCG', 'Recall', 'Precision', 'MRR', 'MAP', 'HR'],
   bias: ['NDCG', 'ARP', 'APLT', 'ACLT', 'Gini'],
   beyond: ['NDCG', 'Coverage', 'Novelty', 'Personalization', 'Gini'],
-  all: ['NDCG', 'Recall', 'Precision', 'MRR', 'MAP', 'HR', 'ARP', 'APLT', 'ACLT', 'Gini', 'Coverage', 'Novelty', 'Personalization'],
+  fair: ['NDCG', 'PopRSP', 'PopREO', 'UGF', 'Gini'],
+  all: ['NDCG', 'Recall', 'Precision', 'MRR', 'MAP', 'HR', 'ARP', 'APLT', 'ACLT', 'Gini', 'Coverage', 'Novelty', 'Personalization', 'PopRSP', 'PopREO', 'UGF'],
 };
 const KIND = { get base() { return tr('baseline', '基準方法'); }, get rerank() { return tr('re-rank', '重排序'); }, get case() { return tr('course project', '課程專題'); },
   get upload() { return tr('submitted', '提交'); }, get local() { return tr('built-in (yours)', '內建（你的）'); } };
@@ -60,7 +62,7 @@ const trackName = id => id?.startsWith('custom:') ? tr('Your loaded data', '你�
 const offTrackHTML = () => `<div class="callout"><b>${tr('The loaded data belongs to another track.', '載入的資料屬於另一個評測軌。')}</b> ${tr(`Your data is <b>${esc(trackName(dataTrack()))}</b>, but <b>${esc(trackName(trackKey()))}</b> is selected. Runs, submissions and the Inspector work on the data's own track.`, `你的資料屬於 <b>${esc(trackName(dataTrack()))}</b>，但目前選的是 <b>${esc(trackName(trackKey()))}</b>。執行、提交與逐使用者檢視都要在資料所屬的評測軌上進行。`)} <button class="primary" data-track="${dataTrack()}">${tr(`Switch to ${esc(trackName(dataTrack()))}`, `切換到 ${esc(trackName(dataTrack()))}`)}</button></div>`;
 const nameLocal = r => { if (r.local) r.name = r.name.replace(/( \(yours\)|（你的）)$/, '') + tr(' (yours)', '（你的）'); return r; };
 const loadMy = async () => { S.my = (await allRuns()).map(nameLocal); };
-const PL = p => p === 'time' ? 'A' : p === 'random' ? 'B' : tr('pre-split', '已切分');
+const PL = p => p === 'time' ? 'A' : p === 'random' ? 'B' : p === 'loo' ? 'C' : tr('pre-split', '已切分');
 const runsHere = (withCase = true) => [...(S.track?.runs || []).filter(r => withCase || r.kind !== 'case'), ...S.my.filter(r => r.track === trackKey())];
 const findRun = id => runsHere().find(r => r.id === id);
 async function setTrack(id) {
@@ -191,14 +193,16 @@ const splitBar = s => { const tot = s.train + s.valid + s.test, seg = [[tr('trai
   return `<div class="splitbar">${seg.map(([n, v, c]) => `<div style="flex:${v};background:${c}" ${tipAttr(`${n}: ${v.toLocaleString()} ${tr('interactions', '筆互動')} (${(100 * v / tot).toFixed(1)}%)`)}>${v / tot > 0.07 ? `${n} ${(100 * v / tot).toFixed(0)}%` : ''}</div>`).join('')}</div>` +
     legendHTML(seg.map(([n, v, c]) => [`${n} ${v.toLocaleString()}`, c])); };
 // Random sits far to the right (APLT ~0.7) and squeezes every other run into a corner: leave it out of scatter plots, say so.
-function scatterPts(runs, K, { self = null } = {}) {
-  const out = runs.filter(r => r.agg[`APLT@${K}`] != null && (r.algo !== 'random' || r.id === self));
-  const left = runs.filter(r => r.algo === 'random' && r.id !== self);
-  const pts = out.map(r => ({ id: r.id, x: r.agg[`APLT@${K}`], y: r.agg[`NDCG@${K}`], label: r.name, color: r.id === self ? C.s1 : (self && kindColor(r) === C.s1 ? C.grey : kindColor(r)),
-    r: r.id === self ? 8 : 5.5, ring: r.id === self || (!self && (r.local || r.kind === 'upload')), tip: `${r.name} (${KIND[r.kind] || esc(r.kind)})\nNDCG@${K} ${fmt('N', r.agg[`NDCG@${K}`])} · APLT@${K} ${fmt('A', r.agg[`APLT@${K}`])}` }));
-  const front = pareto(pts, true);
+// accuracy (y) against a second metric (x); x defaults to APLT. Random is left out: it sits far from everything else.
+function scatterPts(runs, K, { self = null, xm = 'APLT', ym = 'NDCG' } = {}) {
+  const X = `${xm}@${K}`, Y = `${ym}@${K}`;
+  const out = runs.filter(r => r.agg[X] != null && r.agg[Y] != null && (r.algo !== 'random' || r.id === self));
+  const left = runs.filter(r => r.algo === 'random' && r.id !== self && r.agg[X] != null);
+  const pts = out.map(r => ({ id: r.id, x: r.agg[X], y: r.agg[Y], label: r.name, color: r.id === self ? C.s1 : (self && kindColor(r) === C.s1 ? C.grey : kindColor(r)),
+    r: r.id === self ? 8 : 5.5, ring: r.id === self || (!self && (r.local || r.kind === 'upload')), tip: `${r.name} (${KIND[r.kind] || esc(r.kind)})\n${Y} ${fmt(ym, r.agg[Y])} · ${X} ${fmt(xm, r.agg[X])}` }));
+  const front = pareto(pts, METRICS[xm].higher);
   for (const p of pts) p.showLabel = p.id === self || front.has(p.id);
-  const names = left.map(r => `${r.name} (NDCG@${K} ${fmt('N', r.agg[`NDCG@${K}`])}, APLT@${K} ${fmt('A', r.agg[`APLT@${K}`])})`).join(', ');
+  const names = left.map(r => `${r.name} (${Y} ${fmt(ym, r.agg[Y])}, ${X} ${fmt(xm, r.agg[X])})`).join(', ');
   const note = left.length ? tr(`${names} is left out of the chart for scale; it is in the table.`, `${names} 為了圖表比例沒有畫出，數字在表格中。`) : '';
   return { pts, front, note };
 }
@@ -285,7 +289,9 @@ const driftTable = d => `<table class="t"><tr><th>${tr('window', '時間窗')}</
 const protocolText = p => p === 'time' ? tr('Duplicates (user, item) keep the earliest; iterative 10-core on users and items; train = interactions up to the 80% timestamp quantile, valid up to the 90% quantile, test after; valid and test keep only users and items seen in train. Fit on train to tune, refit on train + valid for test; mask every train + valid item of the user; rank all items.',
     '重複的（使用者, 品項）只保留最早一筆；對使用者與品項反覆做 10-core 過濾；訓練集 = 時間戳 80% 分位數以前的互動，驗證集到 90% 分位數，之後為測試集；驗證集與測試集只保留訓練集中出現過的使用者與品項。在訓練集上擬合以調參，測試時在訓練集＋驗證集上重新擬合；排除使用者所有訓練＋驗證品項；對所有品項排序。')
   : p === 'random' ? tr('Same filtering as A, then a seeded shuffle (mulberry32, seed 2020) and an 80/10/10 cut by position. Comparable with papers that use random splits, but future interactions leak into training.',
-    '過濾方式與 A 相同，接著用固定種子洗牌（mulberry32，seed 2020），依位置切成 80/10/10。可和使用隨機切分的論文比較，但未來的互動會洩漏進訓練資料。') : '';
+    '過濾方式與 A 相同，接著用固定種子洗牌（mulberry32，seed 2020），依位置切成 80/10/10。可和使用隨機切分的論文比較，但未來的互動會洩漏進訓練資料。')
+  : p === 'loo' ? tr('Same filtering as A, then for each user, in time order: the last interaction is test, the one before is valid, the rest is train (ties keep file order); valid and test keep only users and items seen in train. The usual protocol of sequential recommendation papers. Each user is cut at a different time, so another user\'s later interactions can be in training.',
+    '過濾方式與 A 相同，接著對每位使用者依時間排序：最後一筆是測試、前一筆是驗證、其餘是訓練（同時間依檔案順序）；驗證與測試只保留訓練中出現過的使用者與品項。這是序列推薦論文常用的協定。每位使用者的切點時間不同，所以其他使用者較晚的互動可能出現在訓練資料中。') : '';
 
 function renderLeaderboard() {
   const t = S.track; if (!t) return;
@@ -306,12 +312,18 @@ function renderLeaderboard() {
   }).join('');
   $('#lbtable').innerHTML = `<table class="t lb">${head}${body}</table>`;
   const m = key.split('@')[0], hi = METRICS[m].higher;
-  $('#lbcharttitle').textContent = tr(`${key} · ${hi ? 'higher' : 'lower'} is better`, `${key} · ${hi ? '越高越好' : '越低越好'}`);
+  $('#lbcharttitle').textContent = `${key} · ${hi ? '▲ high' : '▼ low'}`;
   $('#lbchart').innerHTML = legendHTML([...LEG(), [tr('yours', '你的'), C.s1]]) + hbars(runs.filter(r => r.agg[key] != null).map(r => { const c = ciOf(r, key);
     return { label: r.name, v: r.agg[key], lo: c?.[0], hi: c?.[1], color: kindColor(r), tip: `${r.name} (${KIND[r.kind] || esc(r.kind)})\n${key} ${fmt(m, r.agg[key])}${c ? `\n${CI()} ${fmt(m, c[0])} – ${fmt(m, c[1])}` : ''}` }; }),
     { w: 760, rowH: 22, labelW: 230, fmt: v => fmt(m, v) });
-  const sc = scatterPts(runs, K);
-  $('#lbscatter').innerHTML = sc.pts.length ? chart({ points: sc.pts, front: sc.front, xLabel: `APLT@${K} →`, yLabel: `NDCG@${K}`, w: 520, h: 400, R: 130, xFmt: v => v.toFixed(2), yFmt: v => v.toFixed(3) }) + `<p class="foot">${tr('Labelled: Pareto front. ', '有標名稱的是 Pareto 前緣上的執行。')}${esc(sc.note)}</p>` : '';
+  // the scatter follows the sorted metric: an accuracy metric goes on y (against APLT), any other metric goes on x (against NDCG)
+  const acc = METRICS[m].group === 'Accuracy', xm = acc ? 'APLT' : m, ym = acc ? m : 'NDCG', xhi = METRICS[xm].higher;
+  const sc = scatterPts(runs, K, { xm, ym });
+  $('#lbscattertitle').textContent = tr(`${ym} vs ${xm}`, `${ym} vs ${xm}`);
+  $('#lbscattersub').textContent = tr(`${ym}@${K} against ${xm}@${K} (${xhi ? 'higher' : 'lower'} is better, so the best corner is top-${xhi ? 'right' : 'left'}). Follows the sorted column. Dashed: Pareto front.`,
+    `${ym}@${K} 對 ${xm}@${K}（${xm} ${xhi ? '越高越好' : '越低越好'}，所以最好的位置在${xhi ? '右' : '左'}上角）。跟著排序的欄位變。虛線：Pareto 前緣。`);
+  $('#lbscatter').innerHTML = sc.pts.length ? chart({ points: sc.pts, front: sc.front, xLabel: `${xm}@${K} ${xhi ? '→' : '← ' + tr('better', '較好')}`, yLabel: `${ym}@${K}`, w: 520, h: 400, R: 130,
+    xFmt: v => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2)), yFmt: v => v.toFixed(3) }) + `<p class="foot">${tr('Labelled: Pareto front. ', '有標名稱的是 Pareto 前緣上的執行。')}${esc(sc.note)}</p>` : '';
   $('#lbfoot').innerHTML = `${t.custom ? '' : tr("Course-project entries are the project's own lists (MF / LightGCN backbones, seed 0), scored by this engine; they were not tuned by the platform. ", '課程專題的結果是專題自己產生的清單（MF／LightGCN 骨幹，seed 0），由本引擎評分；平台沒有替它們調參。')}${tr('Train time is measured on the build machine (Node, one thread) for built-in runs.', '內建方法的訓練時間是在建置機器上量測的（Node，單執行緒）。')}`;
 }
 
@@ -319,9 +331,9 @@ function renderMetrics() {
   const groups = {};
   for (const [k, m] of Object.entries(METRICS)) (groups[m.group] ||= []).push([k, m]);
   $('#metrictable').innerHTML = Object.entries(groups).map(([g, ms]) => `<h4>${tr(g, GROUP_ZH[g] || g)}</h4><div class="tablewrap"><table class="t txt"><tr><th>${tr('metric', '指標')}</th><th>${tr('better', '方向')}</th><th>${tr('definition', '定義')}</th><th>${tr('source', '出處')}</th></tr>${ms.map(([k, m]) =>
-    `<tr><td><b>${k}@K</b></td><td>${m.higher ? tr('▲ higher', '▲ 越高越好') : tr('▼ lower', '▼ 越低越好')}</td><td>${esc(mdef(k))}</td><td>${esc(tr(m.src, srcZh(m.src)))}</td></tr>`).join('')}</table></div>`).join('') +
+    `<tr><td><b>${k}@K</b></td><td>${m.higher ? '▲ high' : '▼ low'}</td><td>${esc(mdef(k))}</td><td>${esc(tr(m.src, srcZh(m.src)))}</td></tr>`).join('')}</table></div>`).join('') +
     `<p class="foot">${tr('Per-user metrics are averaged over test users; Coverage, Gini and Personalization are computed over all lists at once. Long tail Γ: items outside the most popular items that together account for 80% of training interactions. Novelty of items never seen in training is 0. ILD (intra-list diversity) is not offered because it needs item features that not every dataset has.', '逐使用者的指標對測試使用者取平均；Coverage、Gini 與 Personalization 則一次對所有清單計算。長尾 Γ：合計占訓練互動 80% 的熱門品項以外的品項。訓練中從未出現的品項 Novelty 為 0。不提供 ILD（清單內多樣性），因為它需要不是每個資料集都有的品項特徵。')}</p>`;
-  $('#protocols').innerHTML = ['time', 'random'].map(p => `<p><b>${PROTO[p]}${tr('.', '。')}</b> ${protocolText(p)}</p>`).join('') +
+  $('#protocols').innerHTML = ['time', 'random', 'loo'].map(p => `<p><b>${PROTO[p]}${tr('.', '。')}</b> ${protocolText(p)}</p>`).join('') +
     `<p><b>${tr('Tracks with time steps.', '有時間步的評測軌。')}</b> ${tr("For every run the report also computes the same metrics on each of 12 equal-length periods of the test window (a static list, scored against each period's interactions), to show how accuracy changes as popularity moves.", '每個執行的報表也會把測試期等分成 12 段，在每一段上計算相同的指標（同一份靜態清單，對該段的互動評分），呈現熱門度移動時準確度如何變化。')}</p>`;
 }
 
@@ -644,7 +656,7 @@ document.addEventListener('click', async e => {
   const sp = e.target.closest('#split button'); if (sp) { S.split = sp.dataset.split; renderCase(); }
 });
 // a column group opens on its own main metric, so the chart and the ranking change with it
-const LB_MAIN = { acc: 'NDCG', bias: 'APLT', beyond: 'Coverage', all: 'NDCG' };
+const LB_MAIN = { acc: 'NDCG', bias: 'APLT', beyond: 'Coverage', fair: 'PopRSP', all: 'NDCG' };
 $('#lbcols').addEventListener('change', () => { S.sort = { key: `${LB_MAIN[$('#lbcols').value]}@${$('#lbk').value}`, dir: -1 }; renderLeaderboard(); });
 ['#lbk', '#lbcase'].forEach(s => $(s).addEventListener('change', renderLeaderboard));
 ['#rp_run', '#rp_test'].forEach(s => $(s).addEventListener('change', renderReport));

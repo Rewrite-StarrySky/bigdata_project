@@ -18,5 +18,15 @@
   "checksum": null,
   "runs": 24,
   "built": "2026-12-17"
+ },
+ {
+  "id": "ml-1m.B",
+  "dataset": "MovieLens-1M",
+  "protocol": "random",
+  "internal": false,
+  "fingerprint": "6040-3260-798831-99854-99854-5960",
+  "checksum": null,
+  "runs": 12,
+  "built": "2026-12-17"
  }
 ]

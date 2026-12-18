@@ -50,13 +50,16 @@ the submission checklist, how to read the report, and every error message with i
 |---|---|
 | **A** (official) | Drop duplicate (user, item) keeping the earliest; iterative 10-core; train ≤ 80% timestamp quantile < valid ≤ 90% quantile < test; valid/test keep users and items seen in train. Tune on train→valid, refit on train+valid, mask the user's train+valid items, rank all items. Same rules as the project's `src/prep.py`. |
 | **B** | Same filtering, seeded shuffle (mulberry32, seed 2020), 80/10/10 by position. For comparison with papers that split randomly; future interactions leak into training. |
+| **C** | Same filtering; per user in time order (ties keep file order) the last interaction is test, the one before valid, the rest train. The usual protocol of sequential-recommendation papers; users are cut at different times, so other users' later interactions can be in training. |
 
 ### Metrics (only standard ones, each with its source)
 
 Accuracy: Recall, Precision, NDCG (binary relevance, IDCG over min(|T|, K)), MRR, MAP, HR · Popularity bias: ARP,
 APLT, ACLT (Abdollahpouri, Burke & Mobasher, FLAIRS 2019; long tail = items outside the 80%-of-interactions short
 head), Gini of exposure · Beyond accuracy: item Coverage (Adomavicius & Kwon 2012), Novelty and Personalization
-(Zhou et al., PNAS 2010). K = 10, 20, 50. The project's own diagnostics (TailRecall, HeadGap) appear only on the
+(Zhou et al., PNAS 2010) · Fairness: PopRSP and PopREO (ranking-based statistical parity and equal opportunity of
+Zhu, Wang & Caverlee, SIGIR 2020, over the short-head and long-tail groups, as in Elliot), UGF (Li et al., WWW 2021:
+NDCG gap between the top 5% of users by training interactions and the rest). K = 10, 20, 50. The project's own diagnostics (TailRecall, HeadGap) appear only on the
 Case study page.
 
 ### Built-in baselines

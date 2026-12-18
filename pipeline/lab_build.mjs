@@ -35,11 +35,15 @@ export const TRACKS = {
     url: 'https://grouplens.org/datasets/movielens/1m/', license: 'GroupLens licence: download from GroupLens; redistribution not permitted' },
   'douban.A': { dataset: 'Douban (course project data)', protocol: 'time', source: 'presplit:douban', internal: true,
     license: 'Source and licence to be confirmed by the project group; internal track' },
-  'ml-1m.B': { dataset: 'MovieLens-1M', protocol: 'random', source: 'raw', raw: ['ml-1m', 'ratings.dat', 'ml-1m'], url: 'https://grouplens.org/datasets/movielens/1m/',
+  'ml-1m.B': { dataset: 'MovieLens-1M', protocol: 'random', source: 'raw', caseKey: 'ml1mB', raw: ['ml-1m', 'ratings.dat', 'ml-1m'], url: 'https://grouplens.org/datasets/movielens/1m/',
     license: 'GroupLens licence: download from GroupLens; redistribution not permitted' },
   'ml-100k.A': { dataset: 'MovieLens-100K', protocol: 'time', source: 'raw', raw: ['ml-100k', 'u.data', 'ml-100k'], url: 'https://grouplens.org/datasets/movielens/100k/',
     license: 'GroupLens licence: download from GroupLens; redistribution not permitted' },
   'ml-100k.B': { dataset: 'MovieLens-100K', protocol: 'random', source: 'raw', raw: ['ml-100k', 'u.data', 'ml-100k'], url: 'https://grouplens.org/datasets/movielens/100k/',
+    license: 'GroupLens licence: download from GroupLens; redistribution not permitted' },
+  'ml-1m.C': { dataset: 'MovieLens-1M', protocol: 'loo', source: 'raw', caseKey: 'ml1mC', raw: ['ml-1m', 'ratings.dat', 'ml-1m'], url: 'https://grouplens.org/datasets/movielens/1m/',
+    license: 'GroupLens licence: download from GroupLens; redistribution not permitted' },
+  'ml-100k.C': { dataset: 'MovieLens-100K', protocol: 'loo', source: 'raw', raw: ['ml-100k', 'u.data', 'ml-100k'], url: 'https://grouplens.org/datasets/movielens/100k/',
     license: 'GroupLens licence: download from GroupLens; redistribution not permitted' },
 };
 
@@ -106,10 +110,11 @@ async function refs(tracks) {
       for (const rid of Object.keys(RERANKERS)) for (const lam of RERANKERS[rid].params.find(p => p.key === 'lambda').grid)
         specs.push({ id: `${personal}+${rid}@${lam}`, spec: { algo: personal, params: tuned[personal].best, rerank: { id: rid, params: { lambda: lam } } } });
       const finals = await Promise.all(specs.map(s => P.run({ track, stage: 'test', spec: s.spec }).then(r => ({ ...s, ...r }))));
-      // 3. the project's own lists, as case-study entries (presplit tracks only)
+      // 3. the project's own lists, as case-study entries (presplit tracks: pipeline/group_lists.py; ML-1M B/C: models
+      //    retrained on that split with the group's code, pipeline/protocol_lists.py)
       const ctx = context(ds, 'test');
       const extra = [];
-      const key = T.source.startsWith('presplit:') && T.source.split(':')[1];
+      const key = T.caseKey || (T.source.startsWith('presplit:') && T.source.split(':')[1]);
       if (key && fs.existsSync(GROUP)) {
         for (const f of fs.readdirSync(GROUP).filter(f => f.startsWith(key + '_') && f.endsWith('.csv'))) {
           const sub = readSubmission(fs.readFileSync(path.join(GROUP, f), 'utf8'), ctx);
@@ -144,7 +149,7 @@ function writeTrack(track, ds, ctx, tuned, finals, extra, personal) {
       fitSec: f.fitMs / 1000, msPerUser: f.msPerUser, source: 'RecLab built-in, tuned on valid by ' + SEL }, f.lists, L);
   }
   const key = T.source.startsWith('presplit:') && T.source.split(':')[1], head = key && projectHead(ctx, key);
-  for (const e of extra) add({ id: e.id, name: caseName(e.id), kind: 'case', source: 'Course project lists (pipeline/group_lists.py, seed 0); not tuned by RecLab',
+  for (const e of extra) add({ id: e.id, name: caseName(e.id), kind: 'case', source: T.caseKey ? 'Course project models retrained on this split with the group\'s code and settings (pipeline/protocol_lists.py, seed 0); not tuned by RecLab' : 'Course project lists (pipeline/group_lists.py, seed 0); not tuned by RecLab',
     caseStudy: caseStudyMetrics(ctx, e.lists, e.L, 20, head) }, e.lists, e.L);
   // per-user arrays: Float32, users in ctx.users order (ascending internal id = ascending original id)
   const buf = new Float32Array(per.length * ctx.users.length);

@@ -48,6 +48,13 @@ close(A['Coverage@10'], 5 / 6, 1e-12, 'Coverage');
 { const s = [0, 1, 1, 1, 1, 2], nn = 6; let num = 0; s.forEach((x, j) => { num += (2 * (j + 1) - nn - 1) * x; }); close(A['Gini@10'], num / (nn * 6), 1e-12, 'Gini'); }
 // Personalization: one pair, common items {4} -> 1 - 1/10
 close(A['Personalization@10'], 0.9, 1e-12, 'Personalization');
+// PopRSP: head {0,1,2}, tail {3,4,5}; seen a {0,1}, b {0,2,3}. Recommended head 2 (a:2, b:1), tail 4;
+// candidates head (a {2}) + (b {1}) = 2, tail (a {3,4,5}) + (b {4,5}) = 5 -> P = [1, 0.8], std/mean = 0.1/0.9
+close(A['PopRSP@10'], 1 / 9, 1e-12, 'PopRSP');
+// PopREO: relevant head {a:2} = 1, tail {a:4, b:4} = 2; found head 1, tail 2 -> P = [1, 1] -> 0
+close(A['PopREO@10'], 0, 1e-12, 'PopREO');
+// UGF: 3 users, ceil(5% of 3) = 1 advantaged = b (3 training items); |NDCG(b) - NDCG(a)|
+close(A['UGF@10'], Math.abs(d3 - 1.5 / (1 + d3)), 1e-12, 'UGF');
 
 // ---- topK masks seen items and breaks ties by lower id
 { const t = topK(Float64Array.from([5, 5, 9, 1, 5]), Int32Array.from([2]), 3); ok(Array.from(t.items).join() === '0,1,4', 'topK ties+mask'); }
@@ -88,6 +95,13 @@ close(A['Personalization@10'], 0.9, 1e-12, 'Personalization');
   ok(p.stats.after_kcore === 9, 'dedupe + k-core');
   ok(p.userIds.join() === '1,2,3' && p.itemIds.join() === '1,2,3', 'ids sorted');
   const c = await checksum(p); ok(/^[0-9a-f]{64}$/.test(c), 'checksum');
+  // protocol C: users consume items in these orders -> test = last, valid = the one before, train = the rest
+  const seq = { 1: [1, 2, 3, 4], 2: [3, 4, 1, 2], 3: [2, 3, 4, 1] }, lr = [];
+  for (const [u, its] of Object.entries(seq)) its.forEach((i, k) => lr.push(`${u}::${i}::5::${100 + k}`));
+  const q = preprocess(parseInteractions(lr.join('\n'), FORMATS['ml-1m']), { protocol: 'loo', k: 2 });
+  const pairs = sp => Array.from(sp.u, (u, j) => `${q.userIds[u]}:${q.itemIds[sp.i[j]]}`).sort().join();
+  ok(pairs(q.test) === '1:4,2:2,3:1', 'protocol C: last interaction of each user is test');
+  ok(pairs(q.valid) === '1:3,2:1,3:4' && q.train.u.length === 6, 'protocol C: the one before is valid, the rest train');
 }
 
 // ---- built-in algorithms run end to end on the toy data

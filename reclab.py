@@ -21,7 +21,7 @@ Protocols (identical to docs/lab/data.js):
      90% timestamp quantiles (linear), valid/test keep users and items seen in train.
   B  same filtering, then a seeded shuffle (mulberry32, seed 2020) and an 80/10/10 cut by position.
 Metrics: Recall, Precision, NDCG, MRR, MAP, HR, ARP, APLT, ACLT, Novelty (per user, averaged) and Coverage, Gini,
-Personalization (over all lists), at K = 10, 20, 50. Definitions and sources: see the platform's Metrics page.
+Personalization, PopRSP, PopREO, UGF (over all lists), at K = 10, 20, 50. Definitions and sources: see the platform's Metrics page.
 """
 import argparse, hashlib, json, math, os, re, sys
 import numpy as np
@@ -136,8 +136,8 @@ class Split:
 
 
 def split(raw, protocol='A', k=10, q=(0.8, 0.9), seed=2020):
-    """Apply protocol A ('time') or B ('random') to a raw DataFrame from read_interactions."""
-    protocol = {'A': 'time', 'B': 'random'}.get(protocol, protocol)
+    """Apply protocol A ('time'), B ('random') or C ('loo', leave the last two of each user out) to a raw DataFrame."""
+    protocol = {'A': 'time', 'B': 'random', 'C': 'loo'}.get(protocol, protocol)
     n0 = len(raw)
     uid = {u: j for j, u in enumerate(dict.fromkeys(raw.user))}
     iid = {i: j for j, i in enumerate(dict.fromkeys(raw.item))}
@@ -162,6 +162,10 @@ def split(raw, protocol='A', k=10, q=(0.8, 0.9), seed=2020):
         c1, c2 = int(math.floor(0.8 * len(r))), int(math.floor(0.9 * len(r)))
         sh = df.iloc[r]
         tr, va, te = sh.iloc[:c1], sh.iloc[c1:c2], sh.iloc[c2:]
+        t1, t2 = tr.t.max(), va.t.max()
+    elif protocol == 'loo':
+        rk = df.groupby('u').cumcount(ascending=False)
+        tr, va, te = df[rk >= 2], df[rk == 1], df[rk == 0]
         t1, t2 = tr.t.max(), va.t.max()
     else:
         raise ValueError(protocol)
@@ -325,7 +329,30 @@ def evaluate(s, recs, stage='test'):
         out[f'Coverage@{K}'] = float((rec > 0).sum() / s.ni)
         out[f'Gini@{K}'] = _gini(rec)
         out[f'Personalization@{K}'] = float(1 - (rec * (rec - 1) / 2).sum() / (K * n * (n - 1) / 2)) if n > 1 else 0.0
+        out.update(_fairness(s, c, lists, K, acc['NDCG']))
     return out
+
+
+def _rel_std(v):
+    v = np.asarray(v, float)
+    return float(np.std(v) / np.mean(v)) if np.all(np.isfinite(v)) and np.mean(v) > 0 else None
+
+
+def _fairness(s, c, lists, K, ndcg):
+    """PopRSP and PopREO as in Elliot (short head / long tail, Zhu et al. SIGIR 2020) and UGF of Li et al. (WWW 2021):
+    |mean NDCG of the top 5% of users by training interactions - mean NDCG of the others|."""
+    head, tail = set(np.nonzero(~c['tail'])[0]), set(np.nonzero(c['tail'])[0])
+    num = np.zeros(2); den = np.zeros(2); hit = np.zeros(2); rel = np.zeros(2)
+    for u, lst in zip(c['users'], lists):
+        top, seen, T = set(lst[:K]), c['seen'].get(u, set()), c['truth'][u]
+        num += [len(top & head), len(top & tail)]; den += [len(head - seen), len(tail - seen)]
+        found = top & T
+        hit += [len(found & head), len(found & tail)]; rel += [len((head & T) - seen), len((tail & T) - seen)]
+    cnt = np.array([len(c['seen'].get(u, ())) for u in range(s.nu)])
+    adv = set(sorted(range(s.nu), key=lambda u: (-cnt[u], u))[:math.ceil(0.05 * s.nu)])
+    g = np.array([u in adv for u in c['users']]); nd = np.asarray(ndcg)
+    ugf = float(abs(nd[g].mean() - nd[~g].mean())) if g.any() and (~g).any() else None
+    return {f'PopRSP@{K}': _rel_std(num / den), f'PopREO@{K}': _rel_std(hit / rel), f'UGF@{K}': ugf}
 
 
 # ---------------------------------------------------------------------------------------------- CLI
@@ -333,7 +360,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = ap.add_subparsers(dest='cmd', required=True)
     a = sub.add_parser('split'); a.add_argument('file'); a.add_argument('--format', default=None)
-    a.add_argument('--protocol', default='A', choices=['A', 'B']); a.add_argument('--out', required=True)
+    a.add_argument('--protocol', default='A', choices=['A', 'B', 'C']); a.add_argument('--out', required=True)
     b = sub.add_parser('evaluate'); b.add_argument('split_dir'); b.add_argument('recs'); b.add_argument('--stage', default='test', choices=['valid', 'test'])
     x = ap.parse_args(argv)
     if x.cmd == 'split':

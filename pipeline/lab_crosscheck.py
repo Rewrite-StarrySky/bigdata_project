@@ -43,12 +43,16 @@ def main():
         for f in sorted(x for x in os.listdir(gl) if x.startswith(ds + '_') and x.endswith('.csv'))[:4]:
             p = os.path.join(gl, f); py = reclab.evaluate(s, p); j = run(d, 'eval', p)
             for k, v in py.items():
+                if v is None or j.get(k) is None:
+                    n += 1
+                    if not (v is None and j.get(k) is None): fails += 1; print('FAIL', f, k, v, j.get(k))
+                    continue
                 diff = abs(v - j[k]) / (abs(v) if k.startswith('ARP') else 1); worst = max(worst, diff); n += 1
                 if diff > (1e-9 if k.startswith('ARP') else 1e-6): fails += 1; print('FAIL', f, k, v, j[k])
             print(f, 'ok', flush=True)
     if a.raw:
-        for prot in ('A', 'B'):
-            s = reclab.split(reclab.read_interactions(a.raw, a.format), prot); j = run('.', 'split', a.raw, a.format, {'A': 'time', 'B': 'random'}[prot])
+        for prot in ('A', 'B', 'C'):
+            s = reclab.split(reclab.read_interactions(a.raw, a.format), prot); j = run('.', 'split', a.raw, a.format, {'A': 'time', 'B': 'random', 'C': 'loo'}[prot])
             same = reclab.checksum(s) == j['checksum']; n += 1
             if not same: fails += 1
             print(f'split {prot}: python {reclab.checksum(s)[:16]} js {j["checksum"][:16]}', 'ok' if same else 'FAIL')

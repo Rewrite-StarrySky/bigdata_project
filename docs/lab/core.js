@@ -86,6 +86,12 @@ export const METRICS = {
     src: 'Zhou et al. (PNAS 2010), surprisal I(L)' },
   'Personalization': { group: 'Beyond accuracy', higher: true, def: '1 − q_ij/K averaged over all user pairs (q_ij = common items)',
     src: 'Zhou et al. (PNAS 2010), h(L)' },
+  'PopRSP': { group: 'Fairness', higher: false, def: 'std/mean over the short-head and long-tail groups of P(R@K | g) = Σ_u |L_u ∩ g| / Σ_u |g \\ I_u⁺| (I_u⁺ = items the user already has); 0 = both groups recommended at the same rate',
+    src: 'Zhu, Wang & Caverlee (SIGIR 2020), RSP; popularity groups as in Elliot PopRSP' },
+  'PopREO': { group: 'Fairness', higher: false, def: 'std/mean over the short-head and long-tail groups of P(R@K | g, y=1) = Σ_u |L_u ∩ T_u ∩ g| / Σ_u |T_u ∩ g|; 0 = relevant items of both groups are found at the same rate',
+    src: 'Zhu, Wang & Caverlee (SIGIR 2020), REO; popularity groups as in Elliot PopREO' },
+  'UGF': { group: 'Fairness', higher: false, def: '|mean NDCG@K of advantaged users − mean NDCG@K of the others|, advantaged = top 5% of users by number of training interactions',
+    src: 'Li et al. (WWW 2021), user-oriented group fairness, Eq. 2' },
 };
 export const PER_USER = ['Recall', 'Precision', 'NDCG', 'MRR', 'MAP', 'HR', 'ARP', 'APLT', 'ACLT', 'Novelty'];
 
@@ -97,11 +103,22 @@ export const PER_USER = ['Recall', 'Precision', 'NDCG', 'MRR', 'MAP', 'HR', 'ARP
 export function evaluate(ctx, lists, L) {
   const { users, truth, pop, longTail: tail, nUsers, nItems } = ctx;
   const n = users.length, out = { perUser: {}, agg: {}, Ks: KS.filter(k => k <= L), users: n };
+  // fairness: candidate items per group (all items minus the user's own), relevant items per group, advantaged users
+  let nTail = 0; for (let i = 0; i < nItems; i++) nTail += tail[i];
+  const nHead = nItems - nTail, adv = advantaged(ctx);
+  let candH = 0, candT = 0, relH = 0, relT = 0;
+  for (let r = 0; r < n; r++) {
+    const S = ctx.seen.row(users[r]), sset = new Set(S);
+    let st = 0; for (const i of S) st += tail[i];
+    candH += nHead - (S.length - st); candT += nTail - st;
+    for (const i of truth.row(users[r])) if (!sset.has(i)) { if (tail[i]) relT++; else relH++; }
+  }
   const disc = Float64Array.from({ length: L }, (_, k) => 1 / Math.log2(k + 2));
   const info = Float64Array.from(pop, k => (k > 0 ? Math.log2(nUsers / k) : 0));
   for (const K of out.Ks) {
     const pu = Object.fromEntries(PER_USER.map(m => [m, new Float32Array(n)]));
     const recCount = new Float64Array(nItems), sum = Object.fromEntries(PER_USER.map(m => [m, 0]));
+    let recH = 0, recT = 0, hitH = 0, hitT = 0, sa = 0, na = 0, so = 0, no = 0;   // sa/so: NDCG sums of advantaged / other users
     const put = (m, r, v) => { pu[m][r] = v; sum[m] += v; };   // averages in float64, per-user copies in float32
     for (let r = 0; r < n; r++) {
       const T = truth.row(users[r]), tset = new Set(T), base = r * L;
@@ -109,11 +126,11 @@ export function evaluate(ctx, lists, L) {
       for (let k = 0; k < K; k++) {
         const it = lists[base + k];
         if (it < 0) continue;
-        len++; recCount[it]++; phi += pop[it]; nov += info[it]; if (tail[it]) lt++;
-        if (tset.has(it)) { hits++; dcg += disc[k]; if (!rr) rr = 1 / (k + 1); ap += hits / (k + 1); }
+        len++; recCount[it]++; phi += pop[it]; nov += info[it]; if (tail[it]) { lt++; recT++; } else recH++;
+        if (tset.has(it)) { hits++; dcg += disc[k]; if (!rr) rr = 1 / (k + 1); ap += hits / (k + 1); if (tail[it]) hitT++; else hitH++; }
       }
       let idcg = 0; for (let k = 0; k < Math.min(T.length, K); k++) idcg += disc[k];
-      put('Recall', r, hits / T.length); put('Precision', r, hits / K); put('NDCG', r, dcg / idcg); put('MRR', r, rr);
+      put('Recall', r, hits / T.length); put('Precision', r, hits / K); put('NDCG', r, dcg / idcg); if (adv[users[r]]) { sa += dcg / idcg; na++; } else { so += dcg / idcg; no++; } put('MRR', r, rr);
       put('MAP', r, ap / Math.min(T.length, K)); put('HR', r, hits > 0 ? 1 : 0);
       put('ARP', r, len ? phi / len : 0); put('APLT', r, len ? lt / len : 0); put('ACLT', r, lt); put('Novelty', r, len ? nov / len : 0);
     }
@@ -124,8 +141,28 @@ export function evaluate(ctx, lists, L) {
     out.agg[`Coverage@${K}`] = covered / nItems;
     out.agg[`Gini@${K}`] = gini(recCount);
     out.agg[`Personalization@${K}`] = n > 1 ? 1 - pairsCommon / (K * n * (n - 1) / 2) : 0;
+    out.agg[`PopRSP@${K}`] = relStd([recH / candH, recT / candT]);
+    out.agg[`PopREO@${K}`] = relStd([hitH / relH, hitT / relT]);
+    out.agg[`UGF@${K}`] = na && no ? Math.abs(sa / na - so / no) : null;
   }
   return out;
+}
+
+/** Population standard deviation over mean (as numpy std/mean); null when undefined (a group is empty or both are 0). */
+export function relStd(v) {
+  if (v.some(x => !Number.isFinite(x))) return null;
+  const m = v.reduce((a, b) => a + b, 0) / v.length;
+  if (!(m > 0)) return null;
+  return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length) / m;
+}
+
+/** Advantaged users of Li et al. (WWW 2021): the top 5% of all users by number of training interactions (ties by
+ * user index). Returns a Uint8Array over user ids. */
+export function advantaged(ctx, share = 0.05) {
+  const nu = ctx.nUsers, cnt = Int32Array.from({ length: nu }, (_, u) => ctx.seen.ptr[u + 1] - ctx.seen.ptr[u]);
+  const ix = Array.from({ length: nu }, (_, u) => u).sort((a, b) => cnt[b] - cnt[a] || a - b), adv = new Uint8Array(nu);
+  for (let k = 0; k < Math.ceil(share * nu); k++) adv[ix[k]] = 1;
+  return adv;
 }
 
 export function gini(x) {

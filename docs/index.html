@@ -65,7 +65,7 @@
   <div class="steps3">
     <div class="tile"><div class="k">1 · Same data, same split</div><p data-zh="從官方來源下載資料集並拖進工作區。平台會套用公開的評測協定並顯示檢查碼；在 Python 執行 &lt;code&gt;reclab.py split&lt;/code&gt; 會得到相同的檢查碼。">Download a dataset from its official source and drop it into the workspace. The platform applies the published protocol and shows a checksum; <code>reclab.py split</code> gives the same checksum in Python.</p></div>
     <div class="tile"><div class="k">2 · Your model, your code</div><p data-zh="只在&lt;b&gt;驗證集&lt;/b&gt;上調參，在訓練集＋驗證集上重新訓練，替每位測試使用者對&lt;b&gt;所有&lt;/b&gt;品項排序，用資料集的原始 id 寫出 &lt;code&gt;user,item,rank&lt;/code&gt;。也可以直接在瀏覽器裡執行內建的基準方法。">Tune on <b>valid</b> only, refit on train+valid, rank <b>all</b> items for every test user, write <code>user,item,rank</code> with the dataset's original ids. Or run one of the built-in baselines right in the browser.</p></div>
-    <div class="tile"><div class="k">3 · Standard metrics, honest comparison</div><p data-zh="依引用論文定義的準確度、熱門度偏差與準確度以外的指標，搭配 Holm 校正的成對顯著性檢定、依使用者群組與時間的切片分析，以及一份實測的優缺點報表。">Accuracy, popularity bias and beyond-accuracy metrics as defined in the cited papers, paired significance tests with Holm correction, slices by user group and time, and a measured strengths-and-weaknesses report.</p></div>
+    <div class="tile"><div class="k">3 · Standard metrics, honest comparison</div><p data-zh="依引用論文定義的準確度、熱門度偏差、公平性與準確度以外的指標，搭配 Holm 校正的成對顯著性檢定、依使用者群組與時間的切片分析，以及一份實測的優缺點報表。">Accuracy, popularity bias, fairness and beyond-accuracy metrics as defined in the cited papers, paired significance tests with Holm correction, slices by user group and time, and a measured strengths-and-weaknesses report.</p></div>
   </div>
 </section>
 
@@ -81,13 +81,13 @@
   <p class="lead" id="lblead"></p>
   <div class="bar">
     <label>K <select id="lbk"><option>10</option><option selected>20</option><option>50</option></select></label>
-    <label>Columns <select id="lbcols"><option value="acc">Accuracy</option><option value="bias">Popularity bias</option><option value="beyond">Beyond accuracy</option><option value="all">All</option></select></label>
+    <label>Columns <select id="lbcols"><option value="acc">Accuracy</option><option value="bias">Popularity bias</option><option value="beyond">Beyond accuracy</option><option value="fair">Fairness</option><option value="all">All</option></select></label>
     <label><input type="checkbox" id="lbcase" checked> show course-project entries</label>
     <span class="hint">Click a column header to sort; the chart follows. ± is the 95% bootstrap interval of the mean over users.</span>
   </div>
   <div class="grid21">
     <div class="card"><h3 id="lbcharttitle">Ranking</h3><p class="sub">Mean over test users with 95% bootstrap interval where per-user values are stored.</p><div class="chartbox" id="lbchart"></div></div>
-    <div class="card"><h3>Accuracy vs long-tail share</h3><p class="sub">NDCG vs APLT at the selected K. Dashed: Pareto front.</p><div class="chartbox" id="lbscatter"></div></div>
+    <div class="card"><h3 id="lbscattertitle">Accuracy vs long-tail share</h3><p class="sub" id="lbscattersub">NDCG vs APLT at the selected K. Dashed: Pareto front.</p><div class="chartbox" id="lbscatter"></div></div>
   </div>
   <div class="tablewrap" id="lbtable"></div>
   <div id="lbfoot" class="foot"></div>
@@ -218,7 +218,7 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
   <div class="card" id="g-faq"><h3>Questions</h3>
     <dl class="faq">
       <dt>Is my data or model output sent anywhere?</dt><dd>No. Files are read, split and scored in this tab, and your runs are kept in this browser's storage (IndexedDB). Clearing the browser's site data deletes them; export them first in <i>3 · Runs</i>.</dd>
-      <dt>Why a time-based split (protocol A)?</dt><dd>Popularity drifts over time. A random split lets training see the future, which can make some methods look better than they are (see the <button class="linkbtn" data-go="back:case">Case study</button>). Protocol B (random split) is offered for comparison with papers that use one.</dd>
+      <dt>Why a time-based split (protocol A)?</dt><dd>Popularity drifts over time. A random split lets training see the future, which can make some methods look better than they are (see the <button class="linkbtn" data-go="back:case">Case study</button>). Protocol B (random split) and protocol C (each user's last interaction as test, common in sequential recommendation) are offered for comparison with papers that use them.</dd>
       <dt>Why is my run not in the public leaderboard for everyone?</dt><dd>RecLab has no server: your runs are visible only in your browser. Export the JSON from <i>3 · Runs</i> to share it; others can import it.</dd>
       <dt>Can I use another dataset?</dt><dd>Yes, any CSV with user, item and time columns. It is split with the same protocol; since no reference track matches, compare against built-in baselines you run on it.</dd>
     </dl>
@@ -319,7 +319,7 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
   <div class="card" id="g-faq-zh"><h3>常見問題</h3>
     <dl class="faq">
       <dt>我的資料或模型輸出會被傳到別的地方嗎？</dt><dd>不會。檔案在這個分頁裡讀取、切分與評分，你的執行紀錄存在這個瀏覽器的儲存空間（IndexedDB）。清除網站資料會一併刪除，請先在 <i>3 · 執行紀錄</i> 匯出。</dd>
-      <dt>為什麼用時間切分（協定 A）？</dt><dd>熱門度會隨時間漂移。隨機切分讓訓練資料看得到未來，可能讓某些方法看起來比實際更好（見 <button class="linkbtn" data-go="back:case">個案研究</button>）。協定 B（隨機切分）是為了和使用隨機切分的論文比較而提供。</dd>
+      <dt>為什麼用時間切分（協定 A）？</dt><dd>熱門度會隨時間漂移。隨機切分讓訓練資料看得到未來，可能讓某些方法看起來比實際更好（見 <button class="linkbtn" data-go="back:case">個案研究</button>）。協定 B（隨機切分）和協定 C（每位使用者最後一筆當測試，序列推薦論文常用）是為了和使用這些切分的論文比較而提供。</dd>
       <dt>為什麼我的結果沒有出現在所有人都看得到的排行榜上？</dt><dd>RecLab 沒有伺服器：你的執行紀錄只有你的瀏覽器看得到。要分享請在 <i>3 · 執行紀錄</i> 匯出 JSON，別人可以匯入。</dd>
       <dt>可以用其他資料集嗎？</dt><dd>可以，任何含使用者、品項與時間欄位的 CSV 都行。它會用相同的協定切分；因為沒有對應的參考評測軌，請和你自己在這份資料上執行的基準方法比較。</dd>
     </dl>
@@ -338,7 +338,7 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
     <div class="hint">No file yet? <a href="#" data-guide="g-data">Where to download MovieLens-1M</a> · <a href="#" data-guide="g-errors">error messages explained</a></div>
   </div>
   <div class="bar">
-    <label>Protocol <select id="protocol"><option value="time">A · global time split</option><option value="random">B · random split (seed 2020)</option></select></label>
+    <label>Protocol <select id="protocol"><option value="time">A · global time split</option><option value="random">B · random split (seed 2020)</option><option value="loo">C · leave-last-out per user</option></select></label>
     <label>Format <select id="format"><option value="auto">detect</option><option value="ml-1m">MovieLens ratings.dat</option><option value="ml-100k">MovieLens u.data</option><option value="ml-csv">MovieLens ratings.csv</option></select></label>
   </div>
   <div id="datainfo"></div>

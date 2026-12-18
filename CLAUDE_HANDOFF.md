@@ -50,8 +50,8 @@
 ```
 docs/                     GitHub Pages 根目錄
   index.html, app.js, style.css    單頁網站：前台 4 頁 + 後台 Workspace 6 頁
-  lab/data.js      解析（ML .dat/.data/.csv、一般 CSV、已切分檔）、協定 A/B、checksum（SHA-256）、資料剖析與漂移分析
-  lab/core.js      CSR、topK、13 個指標（METRICS 含定義和出處）、caseStudyMetrics、讀取提交檔、
+  lab/data.js      解析（ML .dat/.data/.csv、一般 CSV、已切分檔）、協定 A/B/C、checksum（SHA-256）、資料剖析與漂移分析
+  lab/core.js      CSR、topK、16 個指標（METRICS 含定義和出處）、caseStudyMetrics、讀取提交檔、
                    timeSteps、userGroups、exposureByDecile、analyze、fingerprint、truthTailShare
   lab/stats.js     成對 t 檢定、Wilcoxon（常態近似）、Holm 校正、bootstrap CI
   lab/algos.js     Random、MostPop、RecentPop、ItemKNN、iALS、EASE（品項數 ≤ 5000）、xQuAD 重排序（binary、smooth）
@@ -114,12 +114,24 @@ pipeline/
    - **顯著性**：報表的「實測優勢與弱點」改用下方比較表的同一組 Holm 校正 p 值（`assess` 的 `family` 參數），兩處判定一定一致。比較表包含使用者自己的執行，所以執行越多，校正越嚴格。
    - **片名**：載入切分檔時，可以一起放一個檔名結尾為 `titles.csv` 的檔案（欄位 `item,title`，例如組內的 `data/ml1m_item_titles.csv`），逐使用者檢視就會顯示片名；沒有時會顯示說明。
    - **個案研究**：Tmall 的指標說明已翻譯。
-3. **重現閘門，以及 ML-100K 和協定 B 的 track**：要等使用者把 `ml-1m.zip`、`ml-100k.zip` 下載到 `C:\DATA\巨量資料\datasets` 並解壓。
+2g. **公平性指標、協定 C、ML-1M · B（2026-12-18）**：
+   - 新增 PopRSP、PopREO（Zhu, Wang & Caverlee, SIGIR 2020；分組和 Elliot 相同：80% 互動的熱門品項 vs 長尾）與 UGF（Li et al., WWW 2021：訓練互動數前 5% 使用者 vs 其餘的 NDCG 差距），都是越低越公平；指標共 16 個。排行榜多「公平性」欄位組。單元測試 43 項；`lab_crosscheck.py` 291 個值通過（Python 版照 Elliot 原始碼另寫）。重建了 ml-1m.A、douban.A 的參考結果，舊數值逐位不變。
+   - 協定 C：每位使用者最後一筆互動為 test、前一筆為 valid（leave-last-out），資料頁可選；沒有參考評測軌。
+   - ML-1M · B（隨機切分）評測軌已上線：12 個內建基準方法、5,960 位測試使用者，從 GroupLens 官方 `ml-1m.zip` 建立（原檔在 `demo_handoff/datasets/`，不上傳）。**沒有課程專題的清單**：在 B、C 上重訓 MF／LightGCN／TRP／DDC 只跑完 B 的 MF（NDCG@20 0.2951，`demo_handoff/work/`、`pipeline/protocol_lists.py`，未 commit）。注意 B 上 RecentPop 只有 0.106，時間切分（A）上是 0.2648。
+   - 排行榜的散布圖改成跟著排序的欄位：準確度指標放 y 軸（x = APLT），其他指標放 x 軸（y = NDCG）；越低越好的指標，Pareto 前緣往左上。
+   - 指標頁與排行榜圖表標題的方向標籤改成「▲ high／▼ low」。
+2h. **推薦展示分頁（2026-12-18）**：組員建議 Demo 前面要有具體的電影推薦介面。做成 RecLab 側邊欄最上面的「推薦展示」（`#display`），程式在 `docs/display/`，第一次打開才載入（約 13 MB）。
+   - 引擎與資料從 commit 83d3d21 還原（`display/engine.js`、`display/data/{ml1m,douban}/`）；`display/test.html` 比對 Python 清單，1,680 份全部相同。
+   - ① 平台：選使用者，「之前」一排（MF／DDC／RecentPop）對「之後 · Ours」一排，逐月前進；海報、熱門／冷門、熱門度小折線、本月真的看了（綠框）。右側是全體使用者累積命中與 ρ；下方 Dashboard 讀 track.json。② 熱門度在變、③ 結果。使用者預設依「Ours 比 MF 多命中」排序，頁面有寫明，並有隨機使用者按鈕。
+   - ρ 預設 1.0（照組員截圖）：ML-1M／MF 全體重播總命中 5,515 vs MF 5,306（+3.9%），冷門命中 1,332 vs 201；ρ=0.5 是 +11.1%、冷門 806。
+   - 所有元素 id 以 `dp-` 開頭、CSS 以 `#tab-display` 為範圍，用 RecLab 的 `tr()` 與 `#tip`。
+   - **TMDB 海報**：`pipeline/tmdb.py`（組內原本的程式）寫入 `docs/display/data/ml1m/tmdb.json`，目前是空占位檔，所以海報顯示成色塊加片名。使用者要自己設 `TMDB_READ_TOKEN`（themoviedb.org → Settings → API 的 API Read Access Token）再執行；金鑰不要貼進對話或 repo。有海報後頁面自動加 TMDB 標註。Douban 沒有片名，所以沒有海報。
+3. **重現閘門，以及 ML-100K 的 track**：ML-1M 的重現閘門已在 Linux 機器上通過（官方原檔切出的結果和組內切分相同）。ML-100K 還要使用者下載 `ml-100k.zip`。
    - 先跑 `node pipeline/lab_build.mjs --repro`，預期 998,539 筆、5,399 位使用者、3,258 個品項、train 798,832 筆。
    - 閘門通過後，把印出的 checksum 填進 `lab_build.mjs` 裡 TRACKS 的 `checksum` 欄位，再跑 `--refs ml-1m.A ml-1m.B ml-100k.A ml-100k.B`。
    - 注意：ml-1m.A 目前是從組內的已切分檔建立的，所以 track 的 checksum 還是 null。
-4. **GitHub Pages**：需要使用者到 Settings → Pages 開啟（main 分支、/docs 資料夾）。開好後用公開網址再測一次。
-5. **第二階段**：Amazon Reviews 2023、Gowalla、協定 C 的逐期提交、網頁內的 JS 外掛編輯器、ML-20M 級資料改用命令列處理。
+4. ~~GitHub Pages~~ 已開啟：https://rewrite-starrysky.github.io/bigdata_project/
+5. **第二階段**：Amazon Reviews 2023、Gowalla、協定 D（逐期提交）、網頁內的 JS 外掛編輯器、ML-20M 級資料改用命令列處理。
 
 ## 7. 已知的小問題
 
@@ -129,5 +141,7 @@ pipeline/
 
 ## 8. 最後狀態
 
-- 使用者說「先停在這裡」，所以沒有進行中的工作，也沒有背景程序。
+- 2026-12-18：公平性指標／協定 C／ML-1M · B 與推薦展示分頁已 commit，**尚未推送**（推送前一定先問使用者）。
+- 沒有背景程序。協定 B／C 的重訓沒有在跑。
+- Douban 的來源與授權仍未確認，但已在公開網站上。
 - 下一步做什麼，請先問使用者。

@@ -118,7 +118,7 @@ function gini(x) {
 
 // ------------------------------------------------------------------------------------------------ preprocessing
 /**
- * Apply a protocol to parsed rows. opts: { protocol: 'time'|'random', k: 10, q: [0.8, 0.9], seed: 2020 }.
+ * Apply a protocol to parsed rows. opts: { protocol: 'time'|'random'|'loo', k: 10, q: [0.8, 0.9], seed: 2020 }.
  * Returns a dataset: { protocol, nUsers, nItems, userIds, itemIds, train, valid, test, stats } where each split is
  * { u: Int32Array, i: Int32Array, t: Float64Array } in internal ids.
  */
@@ -152,6 +152,14 @@ export function preprocess(raw, opts = {}) {
     for (let a = r.length - 1; a > 0; a--) { const b = Math.floor(rnd() * (a + 1)); [r[a], r[b]] = [r[b], r[a]]; }
     const c1 = Math.floor(0.8 * r.length), c2 = Math.floor(0.9 * r.length);
     tr = r.slice(0, c1); va = r.slice(c1, c2); te = r.slice(c2);
+    t1 = maxOf(tr.map(j => raw.t[j])); t2 = maxOf(va.map(j => raw.t[j]));
+  } else if (protocol === 'loo') {
+    // per user, in time order (ties: file order): last interaction -> test, the one before -> valid, the rest -> train
+    const last = new Int32Array(nUc).fill(-1), prev = new Int32Array(nUc).fill(-1);
+    for (const j of rows) { prev[raw.u[j]] = last[raw.u[j]]; last[raw.u[j]] = j; }
+    const role = new Map();
+    for (let u = 0; u < nUc; u++) { if (prev[u] >= 0) role.set(prev[u], 1); if (last[u] >= 0) role.set(last[u], 2); }
+    tr = rows.filter(j => !role.has(j)); va = rows.filter(j => role.get(j) === 1); te = rows.filter(j => role.get(j) === 2);
     t1 = maxOf(tr.map(j => raw.t[j])); t2 = maxOf(va.map(j => raw.t[j]));
   } else throw new Error(`unknown protocol ${protocol}`);
   // 4. ids from train, ascending original id

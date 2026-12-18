@@ -39,7 +39,7 @@ export const ZH = {
   '3 · Standard metrics, honest comparison': '3 · 標準指標、公平比較',
   // benchmarks / leaderboard / metrics
   'A track is a dataset plus a protocol. Every number on a track is computed on exactly the same split, so results on the same track can be compared.': '評測軌＝資料集＋評測協定。同一評測軌上的每個數字都在完全相同的切分上計算，所以彼此可以直接比較。',
-  'Reference leaderboard': '參考排行榜', 'Columns': '欄位', 'Accuracy': '準確度', 'Popularity bias': '熱門度偏差', 'Beyond accuracy': '準確度以外', 'All': '全部',
+  'Reference leaderboard': '參考排行榜', 'Columns': '欄位', 'Accuracy': '準確度', 'Popularity bias': '熱門度偏差', 'Beyond accuracy': '準確度以外', 'Fairness': '公平性', 'All': '全部',
   'show course-project entries': '顯示課程專題結果',
   'Click a column header to sort; the chart follows. ± is the 95% bootstrap interval of the mean over users.': '點欄位標題可排序，圖表會跟著變。± 是使用者平均值的 95% bootstrap 信賴區間。',
   'Ranking': '排名', 'Mean over test users with 95% bootstrap interval where per-user values are stored.': '測試使用者的平均值；有逐使用者數值的結果附 95% bootstrap 信賴區間。',
@@ -53,7 +53,7 @@ export const ZH = {
   'Drop files here': '把檔案拖到這裡', 'or': '或', 'choose files': '選擇檔案',
   'ml-1m.zip / ml-100k.zip as downloaded from GroupLens, ratings.dat, u.data, ratings.csv, any CSV with user, item and timestamp columns, or a pre-split train.csv + valid.csv + test.csv': '從 GroupLens 下載的 ml-1m.zip／ml-100k.zip、ratings.dat、u.data、ratings.csv、任何含使用者、品項與時間欄位的 CSV，或已切分好的 train.csv + valid.csv + test.csv',
   'No file yet?': '還沒有檔案？', 'Where to download MovieLens-1M': '到哪裡下載 MovieLens-1M', 'error messages explained': '錯誤訊息說明',
-  'Protocol': '協定', 'A · global time split': 'A · 全域時間切分', 'B · random split (seed 2020)': 'B · 隨機切分（seed 2020）', 'Format': '格式', 'detect': '自動偵測',
+  'Protocol': '協定', 'A · global time split': 'A · 全域時間切分', 'B · random split (seed 2020)': 'B · 隨機切分（seed 2020）', 'C · leave-last-out per user': 'C · 每位使用者留最後一筆', 'Format': '格式', 'detect': '自動偵測',
   // run
   '2 · Run a built-in algorithm or submit your own lists': '2 · 執行內建演算法，或提交你自己的推薦清單', 'Submit recommendation lists': '提交推薦清單',
   'Method name': '方法名稱', 'Paper / repository link': '論文／程式碼連結', 'Short description': '簡短描述', 'Hyper-parameters': '超參數', 'Training time (s)': '訓練時間（秒）',
@@ -98,9 +98,12 @@ export const METRIC_ZH = {
   Coverage: '被推薦過的不同品項數 ÷ 全部品項數：|∪_u L_u| / |I|（整體多樣性）',
   Novelty: '推薦品項的平均自資訊量 log2(|U| / k_i)，k_i = 和品項 i 互動過的使用者數',
   Personalization: '1 − q_ij/K 對所有使用者配對取平均（q_ij = 兩份清單的共同品項數）',
+  PopRSP: '熱門（short head）與長尾兩組的 P(R@K | g) 標準差 ÷ 平均，P(R@K | g) = Σ_u |L_u ∩ g| ÷ Σ_u |g \\ I_u⁺|（I_u⁺ = 使用者已有的品項）；0 代表兩組被推薦的比率相同',
+  PopREO: '熱門與長尾兩組的 P(R@K | g, y=1) 標準差 ÷ 平均，P(R@K | g, y=1) = Σ_u |L_u ∩ T_u ∩ g| ÷ Σ_u |T_u ∩ g|；0 代表兩組的相關品項被找到的比率相同',
+  UGF: '|優勢使用者的平均 NDCG@K − 其他使用者的平均 NDCG@K|，優勢使用者 = 訓練互動數最多的前 5% 使用者',
 };
-export const GROUP_ZH = { 'Accuracy': '準確度', 'Popularity bias': '熱門度偏差', 'Beyond accuracy': '準確度以外' };
-export const srcZh = s => s.replace(/^Standard/, '標準指標').replace(/as in RecBole/, '同 RecBole').replace(/Used as the main exposure-concentration measure in the popularity-bias literature/, '熱門度偏差文獻中主要的曝光集中度指標');
+export const GROUP_ZH = { 'Accuracy': '準確度', 'Popularity bias': '熱門度偏差', 'Beyond accuracy': '準確度以外', 'Fairness': '公平性' };
+export const srcZh = s => s.replace(/^Standard/, '標準指標').replace(/as in RecBole/, '同 RecBole').replace(/popularity groups as in Elliot/, '熱門／長尾分組同 Elliot').replace(/user-oriented group fairness, Eq\. 2/, '使用者導向群組公平性，式 2').replace(/Used as the main exposure-concentration measure in the popularity-bias literature/, '熱門度偏差文獻中主要的曝光集中度指標');
 
 // algorithm cards (same content as card in lab/algos.js; refs stay as cited)
 export const CARD_ZH = {
