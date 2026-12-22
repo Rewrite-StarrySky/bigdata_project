@@ -122,7 +122,7 @@ pipeline/
    - 指標頁與排行榜圖表標題的方向標籤改成「▲ high／▼ low」。
 2h. **推薦展示分頁（2026-12-18）**：組員建議 Demo 前面要有具體的電影推薦介面。做成 RecLab 側邊欄最上面的「推薦展示」（`#display`），程式在 `docs/display/`，第一次打開才載入（約 13 MB）。
    - 引擎與資料從 commit 83d3d21 還原（`display/engine.js`、`display/data/{ml1m,douban}/`）；`display/test.html` 比對 Python 清單，1,680 份全部相同。
-   - ① 平台：選使用者，「之前」一排（MF／DDC／RecentPop）對「之後 · Ours」一排，逐月前進；海報、熱門／冷門、熱門度小折線、本月真的看了（綠框）。右側是全體使用者累積命中與 ρ；下方 Dashboard 讀 track.json。② 熱門度在變、③ 結果。使用者預設依「Ours 比 MF 多命中」排序，頁面有寫明，並有隨機使用者按鈕。
+   - ① 平台：選使用者，「之前」一排（MF／DDC）對「之後 · Ours」一排，逐月前進；海報、熱門／冷門、熱門度小折線、本月真的看了（綠框）。右側是全體使用者累積命中與 ρ；下方 Dashboard 讀 track.json。② 熱門度在變、③ 結果。使用者預設依編號排序；改選精選排序時頁面會寫明，並有隨機使用者按鈕。2026-12-23：逐使用者對照移除 RecentPop（Dashboard 與排行榜仍列出，Douban 上它的 NDCG@20 0.0722 高於 TRP 0.0592）；Dashboard 與結果頁以 3 個 seed 平均的 NDCG@20 為主（讀 evidence.json，只有 MF 底座有），重播與其他指標是 seed 0，都有標示。
    - ρ 預設 1.0（照組員截圖）：ML-1M／MF 全體重播總命中 5,515 vs MF 5,306（+3.9%），冷門命中 1,332 vs 201；ρ=0.5 是 +11.1%、冷門 806。
    - 所有元素 id 以 `dp-` 開頭、CSS 以 `#tab-display` 為範圍，用 RecLab 的 `tr()` 與 `#tip`。
    - **TMDB 海報**：`pipeline/tmdb.py`（組內原本的程式）寫入 `docs/display/data/ml1m/tmdb.json`，目前是空占位檔，所以海報顯示成色塊加片名。使用者要自己設 `TMDB_READ_TOKEN`（themoviedb.org → Settings → API 的 API Read Access Token）再執行；金鑰不要貼進對話或 repo。有海報後頁面自動加 TMDB 標註。Douban 沒有片名，所以沒有海報。

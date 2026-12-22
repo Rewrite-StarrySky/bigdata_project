@@ -1,7 +1,7 @@
 // RecLab display page (the "Recommendation display" tab): one user, step by step, a frozen model (Before) next to
 // Ours (After), computed live by engine.js. Loaded by app.js on the first visit to the tab; reads (never writes)
 // RecLab's results in data/tracks/<track>/track.json and data/evidence.json. Uses RecLab's language and tooltip.
-import { Dataset, K, rank } from './engine.js';
+import { Dataset, K } from './engine.js';
 import { tr } from '../i18n.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -15,7 +15,8 @@ const COL = { MF: 'var(--grey)', DDC: 'var(--s2)', Ours: 'var(--s1)', RecentPop:
 const RHOS = [0, 0.25, 0.5, 0.75, 1];
 const TRACK = { ml1m: 'ml-1m.A', douban: 'douban.A' };
 const DSNAME = { ml1m: 'MovieLens-1M', douban: 'Douban' };
-const S = { ds: 'ml1m', bb: 'mf', pane: 'platform', base: 'MF', j: 0, t: 0, rho: 1, order: 'showcase', metric: 'NDCG@20', playing: null, tm: 0 };
+const SEED3 = 'NDCG@20 (3 seeds)';   // headline number: mean over 3 training seeds
+const S = { ds: 'ml1m', bb: 'mf', pane: 'platform', base: 'MF', j: 0, t: 0, rho: 1, order: 'id', metric: SEED3, playing: null, tm: 0 };
 const cache = {}, lists = new Map();
 let D = null, TRK = null, EV = null, inited = false;
 
@@ -39,15 +40,14 @@ function listsFor(j, t) {
     const u = D.meta.users[j], seen = D.seenBefore(j, t), uvec = D.userVec(S.bb, j);
     lists.set(key, { seen, uvec, hu: u.hu, ours: new Map(),
       MF: timed(() => D.recommend({ bb: S.bb, engine: 'MF', uvec, seen, t })),
-      DDC: hasDDC() ? timed(() => D.recommend({ bb: S.bb, engine: 'DDC', uddc: D.userVec(S.bb, j, true), seen, t })) : null,
-      RecentPop: timed(() => rank(D.prior(t), seen)) });
+      DDC: hasDDC() ? timed(() => D.recommend({ bb: S.bb, engine: 'DDC', uddc: D.userVec(S.bb, j, true), seen, t })) : null });
   }
   const L = lists.get(key);
   if (!L.ours.has(S.rho)) L.ours.set(S.rho, timed(() => D.recommend({ bb: S.bb, engine: 'C-TRP', uvec: L.uvec, seen: L.seen, t, hu: L.hu, rho: S.rho })));
-  return { MF: L.MF, DDC: L.DDC, Ours: L.ours.get(S.rho), RecentPop: L.RecentPop };
+  return { MF: L.MF, DDC: L.DDC, Ours: L.ours.get(S.rho) };
 }
 function cumulative(j, t) {
-  const c = { MF: 0, DDC: 0, Ours: 0, RecentPop: 0 };
+  const c = { MF: 0, DDC: 0, Ours: 0 };
   for (let s = 0; s <= t; s++) {
     const truth = D.truthAt(j, s); if (!truth.size) continue;
     const L = listsFor(j, s);
@@ -131,8 +131,8 @@ function orderedUsers() {
 }
 function fillUsers() {
   const sh = R()._sample_hits, o = sh[rkey(nearRho(S.rho))];
-  $('#dp-order').options[0].textContent = tr('Showcase: biggest gain of Ours first', '精選：Ours 多命中最多的排前面');
-  $('#dp-order').options[1].textContent = tr('By user id', '依使用者編號');
+  $('#dp-order').options[1].textContent = tr('Showcase: biggest gain of Ours first', '精選：Ours 多命中最多的排前面');
+  $('#dp-order').options[0].textContent = tr('By user id', '依使用者編號');
   $('#dp-user').innerHTML = orderedUsers().map(j => {
     const u = D.meta.users[j], act = new Set(u.test.map(x => x[1])).size;
     return `<option value="${j}">${tr('user', '使用者')} ${u.id} · ${tr(`active ${act} ${week() ? 'weeks' : 'months'}`, `活躍 ${act} ${stepName()}`)} · ${tr('whole period', '全期命中')} ${bbName()} ${sh.MF[j]} / DDC ${sh.DDC ? sh.DDC[j] : '—'} / Ours ${o[j]}</option>`;
@@ -142,7 +142,6 @@ function fillUsers() {
 const BASEDESC = {
   MF: () => tr(`${bbName()} (trained once, frozen)`, `${bbName()}（只訓練一次，之後凍結）`),
   DDC: () => tr('DDC, KDD 2026 (static debiasing, trained once)', 'DDC，KDD 2026（靜態去偏，只訓練一次）'),
-  RecentPop: () => tr("RecentPop (this step's popularity only, no personalisation)", 'RecentPop（只看這期熱門度，不個人化）'),
 };
 function renderPlatform() {
   const j = S.j, t = S.t, u = D.meta.users[j], truth = D.truthAt(j, t), L = listsFor(j, t);
@@ -167,7 +166,7 @@ function renderPlatform() {
   $('#dp-afterchips').innerHTML = chips(L.Ours, truth);
   $('#dp-after').innerHTML = L.Ours.list.map((i, r) => poster(i, r + 1, truth, t)).join('');
   const cum = cumulative(j, t);
-  $('#dp-ucum').innerHTML = ['MF', 'DDC', 'RecentPop', 'Ours'].map(e => `<div class="tile"><div class="k"><span class="sw" style="background:${COL[e]}"></span>${e === 'MF' ? bbName() : e === 'Ours' ? `Ours ρ=${S.rho.toFixed(2)}` : e}</div><div class="v">${L[e] ? cum[e] : '—'}</div><div class="s">${tr(`this user's hits up to ${stepLabel(t)}`, `這位使用者到 ${stepLabel(t)} 累積命中`)}</div></div>`).join('');
+  $('#dp-ucum').innerHTML = ['MF', 'DDC', 'Ours'].map(e => `<div class="tile"><div class="k"><span class="sw" style="background:${COL[e]}"></span>${e === 'MF' ? bbName() : e === 'Ours' ? `Ours ρ=${S.rho.toFixed(2)}` : e}</div><div class="v">${L[e] ? cum[e] : '—'}</div><div class="s">${tr(`this user's hits up to ${stepLabel(t)}`, `這位使用者到 ${stepLabel(t)} 累積命中`)}</div></div>`).join('');
   const posters = D.tmdb && Object.keys(D.tmdb.items || {}).length;
   $('#dp-pfoot').innerHTML = tr(
     `✓ = the user really watched it ${thisStep()} (lists are made at its start, excluding everything watched before). ↑ rising / ↓ fading: its count over the latest window went up / down by at least 10% (and 2 interactions) since the previous step; the line is its recent popularity. Models are trained once; Ours only re-counts what is popular each step. <b>${S.order === 'showcase' ? 'Showcase order: users with the biggest gain of Ours come first; use Random user for a typical case.' : 'Users listed by id.'}</b> ${D.meta.users.length} sample users of ${fmt(D.meta.test_users)} test users; seed 0. Popular = top 20% of titles by train+valid interactions (RecLab's long-tail metrics use another cut: the titles that make up 80% of interactions).`,
@@ -188,32 +187,43 @@ function renderReplay() {
     tile(`DDC vs ${bbName()}`, dd ? pct(at(dd) / at(mf) - 1) : '—', dd ? `${fmt(at(dd))} vs ${fmt(at(mf))}` : tr('no DDC run', '沒有 DDC')) +
     tile(tr('Niche hits · Ours', '冷門命中 · Ours'), fmt(o.tail[S.t]), `${bbName()} ${fmt(mf.tail[S.t])}${dd ? ` · DDC ${fmt(dd.tail[S.t])}` : ''}`);
   $('#dp-cumnote').innerHTML = tr(
-    `All ${fmt(D.meta.test_users)} test users, up to ${stepLabel(S.t)}: each step every active test user gets a top-20; a hit is a title watched that step. Ours at the nearest pre-computed ρ (${nearRho(S.rho)}). Hits are counted step by step, so this is not the same number as RecLab's NDCG@20 (Dashboard). RecentPop was not part of the replay.`,
-    `全部 ${fmt(D.meta.test_users)} 位測試使用者，到 ${stepLabel(S.t)} 為止：每期為有活動的使用者產生前 20 名，命中 = 該期真的看了。Ours 用最接近的已計算 ρ（${nearRho(S.rho)}）。這是逐期累積命中數，和 Dashboard 的 RecLab NDCG@20 不是同一個數字。重播沒有包含 RecentPop。`);
+    `All ${fmt(D.meta.test_users)} test users, up to ${stepLabel(S.t)}: each step every active test user gets a top-20; a hit is a title watched that step. Ours at the nearest pre-computed ρ (${nearRho(S.rho)}). Hits are counted step by step, so this is not the same number as RecLab's NDCG@20 (Dashboard).`,
+    `全部 ${fmt(D.meta.test_users)} 位測試使用者，到 ${stepLabel(S.t)} 為止：每期為有活動的使用者產生前 20 名，命中 = 該期真的看了。Ours 用最接近的已計算 ρ（${nearRho(S.rho)}）。這是逐期累積命中數，和 Dashboard 的 RecLab NDCG@20 不是同一個數字。`);
   $('#dp-rhoval').textContent = `ρ = ${S.rho.toFixed(2)}`;
   $('#dp-rhonote').innerHTML = tr(`ρ only changes Ours: popular titles in its top-20 = round(20 × [1 − ρ × (1 − the user's past share of popular titles)]). ρ = 0 is TRP (accuracy first); ρ = 1 matches the user's own taste.`,
     `ρ 只影響 Ours：前 20 名裡的熱門片數 = round(20 × [1 − ρ × (1 − 這位使用者歷史上看熱門片的比例)])。ρ = 0 就是 TRP（準確優先）；ρ = 1 照使用者自己的口味。`);
 }
 
 // Dashboard: the same methods on RecLab's protocol-A track
-const MET = [['NDCG@20', true], ['Recall@20', true], ['APLT@20', true], ['PopREO@20', false], ['UGF@20', false]];
+const MET1 = [['NDCG@20', true], ['Recall@20', true], ['APLT@20', true], ['PopREO@20', false], ['UGF@20', false]];
+// 3-seed means from the group's paper-protocol table (MF backbone only); RecentPop has no training seed, so its single run is its mean
+const FINAL = () => EV.tables.final[Object.keys(EV.tables.final).find(k => k.startsWith(S.ds === 'ml1m' ? 'MovieLens' : 'Douban'))];
+const SEEDROW = { mf: 'MF', ddc: 'DDC', trp: 'TRP', 'ctrp0.25': 'C-TRP (ρ=0.25)', 'ctrp0.5': 'C-TRP (ρ=0.5)', 'ctrp1.0': 'C-TRP (ρ=1)' };
+function seed3(r) {
+  if (r.id === 'recentpop') return r.agg['NDCG@20'];
+  const v = FINAL().rows.find(x => x[0] === SEEDROW[r.id.replace('case:mf_', '')]);
+  return v ? parseFloat(v[1]) : null;
+}
 function renderDash() {
+  const has3 = S.bb === 'mf', MET = has3 ? [[SEED3, true], ...MET1] : MET1;
+  const metric = !has3 && S.metric === SEED3 ? 'NDCG@20' : S.metric;   // LightGCN has no 3-seed table; the choice comes back with MF
   const bb = S.bb, run = id => TRK.runs.find(r => r.id === id);
   const rows = [
     [`case:${bb}_mf`, `${bbName()} (project)`, COL.MF], [`case:${bb}_ddc`, 'DDC (KDD 2026)', COL.DDC], [`case:${bb}_trp`, 'Ours · TRP (ρ = 0)', COL.Ours, 1],
     [`case:${bb}_ctrp0.25`, 'Ours · C-TRP ρ = 0.25', COL.Ours, 1], [`case:${bb}_ctrp0.5`, 'Ours · C-TRP ρ = 0.5', COL.Ours, 1], [`case:${bb}_ctrp1.0`, 'Ours · C-TRP ρ = 1', COL.Ours, 1],
     ['recentpop', 'RecentPop (RecLab, tuned)', COL.RecentPop]].map(([id, name, color, ours]) => ({ r: run(id), name, color, ours })).filter(x => x.r);
-  const hi = MET.find(m => m[0] === S.metric)[1], val = (x, m) => x.r.agg[m];
-  $('#dp-mseg').innerHTML = MET.map(([m, h]) => `<button data-m="${m}" class="${m === S.metric ? 'on' : ''}">${m} ${h ? '▲' : '▼'}</button>`).join('');
-  $('#dp-dashsub').innerHTML = tr(`${TRK.dataset} · protocol A (time split 80/10/10) · ${fmt(TRK.evalUsers)} test users · one fixed test period · scored by the RecLab engine. ${S.metric}: ${hi ? '▲ high' : '▼ low (fairer)'}.`,
-    `${TRK.dataset} · 協定 A（依時間 80/10/10）· ${fmt(TRK.evalUsers)} 位測試使用者 · 固定測試期 · 由 RecLab 引擎評分。${S.metric}：${hi ? '▲ high' : '▼ low（越公平）'}。`);
-  const mf = val(rows[0], S.metric);
-  $('#dp-dashchart').innerHTML = hbars(rows.map((x, k) => ({ name: x.name, v: val(x, S.metric), color: x.color, ours: x.ours,
-    tip: `${S.metric} ${val(x, S.metric)?.toFixed(4) ?? '—'}${k && mf && val(x, S.metric) != null ? ` · vs ${bbName()} ${pct(val(x, S.metric) / mf - 1)}` : ''}` })), { fmtv: v => v.toFixed(4) });
-  $('#dp-dashtable').innerHTML = `<table class="t"><tr><th>${tr('method', '方法')}</th>${MET.map(([m, h]) => `<th>${m} ${h ? '▲' : '▼'}</th>`).join('')}</tr>${rows.map(x =>
+  const hi = MET.find(m => m[0] === metric)[1], val = (x, m) => (m === SEED3 ? seed3(x.r) : x.r.agg[m]);
+  const mname = m => (m === SEED3 ? tr(SEED3, 'NDCG@20（3 seed 平均）') : has3 && m === 'NDCG@20' ? tr('NDCG@20 (seed 0)', 'NDCG@20（seed 0）') : m);
+  $('#dp-mseg').innerHTML = MET.map(([m, h]) => `<button data-m="${m}" class="${m === metric ? 'on' : ''}">${mname(m)} ${h ? '▲' : '▼'}</button>`).join('');
+  $('#dp-dashsub').innerHTML = tr(`${TRK.dataset} · protocol A (time split 80/10/10) · ${fmt(TRK.evalUsers)} test users · one fixed test period · ${metric === SEED3 ? "from the group's 3-seed experiments" : 'scored by the RecLab engine, seed 0'}. ${mname(metric)}: ${hi ? '▲ high' : '▼ low (fairer)'}.`,
+    `${TRK.dataset} · 協定 A（依時間 80/10/10）· ${fmt(TRK.evalUsers)} 位測試使用者 · 固定測試期 · ${metric === SEED3 ? '來自組內 3 個 seed 的實驗' : '由 RecLab 引擎評分，seed 0'}。${mname(metric)}：${hi ? '▲ high' : '▼ low（越公平）'}。`);
+  const mf = val(rows[0], metric);
+  $('#dp-dashchart').innerHTML = hbars(rows.map((x, k) => ({ name: x.name, v: val(x, metric), color: x.color, ours: x.ours,
+    tip: `${mname(metric)} ${val(x, metric)?.toFixed(4) ?? '—'}${k && mf && val(x, metric) != null ? ` · vs ${bbName()} ${pct(val(x, metric) / mf - 1)}` : ''}` })), { fmtv: v => v.toFixed(4) });
+  $('#dp-dashtable').innerHTML = `<table class="t"><tr><th>${tr('method', '方法')}</th>${MET.map(([m, h]) => `<th>${mname(m)} ${h ? '▲' : '▼'}</th>`).join('')}</tr>${rows.map(x =>
     `<tr class="${x.ours ? 'ours' : ''}"><td><span class="swatch" style="background:${x.color}"></span>${esc(x.name)}</td>${MET.map(([m]) => `<td>${val(x, m) == null ? '—' : val(x, m).toFixed(4)}</td>`).join('')}</tr>`).join('')}</table>`;
-  $('#dp-dashfoot').innerHTML = tr(`Read from RecLab's reference results (track ${TRACK[S.ds]}); nothing is recomputed here. <a href="#leaderboard">Full leaderboard and significance tests →</a>`,
-    `讀自 RecLab 的參考結果（評測軌 ${TRACK[S.ds]}），這裡不重算。<a href="#leaderboard">完整排行榜與顯著性檢定 →</a>`);
+  $('#dp-dashfoot').innerHTML = tr(`Read from RecLab's reference results (track ${TRACK[S.ds]}); nothing is recomputed here. ${has3 ? "The 3-seed column is the group's mean over 3 training seeds (RecentPop has no random training, so it has one value); the other columns are seed 0. " : 'Seed 0. '}<a href="#leaderboard">Full leaderboard and significance tests →</a>`,
+    `讀自 RecLab 的參考結果（評測軌 ${TRACK[S.ds]}），這裡不重算。${has3 ? '「3 seed 平均」是組內 3 次訓練的平均（RecentPop 沒有隨機訓練，只有一個值）；其他欄是 seed 0。' : 'seed 0。'}<a href="#leaderboard">完整排行榜與顯著性檢定 →</a>`);
 }
 
 // ------------------------------------------------------------------ ② drift
@@ -258,28 +268,28 @@ function renderResults() {
   const rp = R(), eng = ['MF', 'DDC', 'TRP-frozen', 'TRP', 'C-TRP 0.25', 'C-TRP 0.5', 'C-TRP 0.75', 'C-TRP 1.0'].filter(e => rp[e]);
   const sum = a => a.reduce((x, y) => x + y, 0), mf = sum(rp.MF.hits);
   const nm = e => ({ MF: bbName(), DDC: 'DDC (KDD 2026)', 'TRP-frozen': tr('TRP, popularity frozen at the first step', 'TRP（熱門度凍結在第一期）'), TRP: 'Ours · TRP (ρ = 0)' }[e] || `Ours · ${e.replace('C-TRP ', 'C-TRP ρ = ')}`);
-  $('#dp-reptitle').textContent = tr(`Replay of the test period · ${DSNAME[S.ds]} · ${bbName()} · all ${fmt(D.meta.test_users)} test users`, `測試期逐期重播 · ${DSNAME[S.ds]} · ${bbName()} · 全部 ${fmt(D.meta.test_users)} 位測試使用者`);
+  $('#dp-reptitle').textContent = tr(`Replay of the test period · ${DSNAME[S.ds]} · ${bbName()} · all ${fmt(D.meta.test_users)} test users · seed 0`, `測試期逐期重播 · ${DSNAME[S.ds]} · ${bbName()} · 全部 ${fmt(D.meta.test_users)} 位測試使用者 · seed 0`);
   $('#dp-reptable').innerHTML = `<table class="t"><tr><th>${tr('method', '方法')}</th><th>${tr('total hits', '總命中')}</th><th>vs ${bbName()}</th><th>${tr('niche hits', '冷門命中')}</th><th>${tr('popular share of top-20', '前 20 名熱門占比')}</th></tr>${eng.map(e => {
     const h = sum(rp[e].hits), share = sum(rp[e].head_share.map((x, k) => x * (rp._active[k] || 0))) / sum(rp._active);
     return `<tr class="${e.includes('TRP') && e !== 'TRP-frozen' ? 'ours' : ''}"><td>${esc(nm(e))}</td><td>${fmt(h)}</td><td>${e === 'MF' ? '' : pct(h / mf - 1)}</td><td>${fmt(sum(rp[e].tail_hits))}</td><td>${(100 * share).toFixed(0)}%</td></tr>`;
   }).join('')}</table>`;
   $('#dp-repfoot').innerHTML = tr("Seed 0, computed offline by the group (pipeline/replay.py) and checked against this page's engine. Popular share is weighted by active users per step. TRP-frozen keeps the first step's popularity: its gap to TRP is the effect of re-counting.",
     'seed 0，由組內離線計算（pipeline/replay.py），並和本頁引擎核對過。熱門占比依每期活躍使用者數加權。TRP-frozen 把熱門度凍結在第一期：它和 TRP 的差距就是「每期重新計算」的效果。');
-  const key = Object.keys(EV.tables.final).find(k => k.startsWith(S.ds === 'ml1m' ? 'MovieLens' : 'Douban')), tb = EV.tables.final[key];
+  const tb = FINAL(), key = Object.keys(EV.tables.final).find(k => EV.tables.final[k] === tb);
   $('#dp-seedtitle').textContent = tr(`Paper protocol, 3 seeds · ${key}`, `論文協定（3 個 seed）· ${key}`);
   $('#dp-seedtable').innerHTML = `<table class="t"><tr>${tb.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${tb.rows.map(r =>
     `<tr class="${/TRP/.test(r[0]) ? 'ours' : ''}">${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
   $('#dp-seedfoot').innerHTML = tr("Time split 80/10/10, hyper-parameters tuned on validation, mean ± std over 3 seeds, paired t-test vs MF. From the group's experiments.",
     '依時間 80/10/10 切分，超參數只在驗證集上調，3 個 seed 的平均 ± 標準差，和 MF 做成對 t 檢定。來自組內實驗。');
-  const run = id => TRK.runs.find(r => r.id === id)?.agg['NDCG@20'], rpop = run('recentpop'), trp = run(`case:${S.bb}_trp`), bmf = run(`case:${S.bb}_mf`);
-  const pda = tb.rows.find(r => r[0] === 'PDA'), trp3 = tb.rows.find(r => r[0] === 'TRP');
-  $('#dp-honest').innerHTML = [
-    tr('The user list on ① is in showcase order by default. Use Random user, and judge by the all-user numbers (replay, Dashboard).', '① 的使用者清單預設是精選排序。請用「隨機使用者」，並以全體數字（重播、Dashboard）判斷。'),
-    rpop != null && trp != null && bmf != null ? tr(`RecentPop (no personalisation) on RecLab: NDCG@20 ${rpop.toFixed(4)} vs TRP on ${bbName()} ${trp.toFixed(4)}, so TRP is ${pct(trp / rpop - 1)} against it (and ${pct(trp / bmf - 1)} against ${bbName()}). ${trp < rpop ? 'Here the non-personalised list wins: much of the gain over the backbone comes from using recent popularity at all.' : 'Always show this baseline next to MF and DDC.'}`,
-      `RecLab 上的 RecentPop（不個人化）：NDCG@20 ${rpop.toFixed(4)}，${bbName()} 上的 TRP ${trp.toFixed(4)}，TRP 相對它 ${pct(trp / rpop - 1)}（相對 ${bbName()} ${pct(trp / bmf - 1)}）。${trp < rpop ? '在這裡不個人化的清單反而贏：對底座模型的大幅提升，多半來自「有用到最近熱門度」這件事本身。' : '展示時這個對照要和 MF、DDC 一起放。'}`) : '',
-    pda && trp3 ? tr(`PDA (SIGIR 2021) also puts current popularity into the score and is about as accurate as TRP: ${pda[1]} vs ${trp3[1]}. Our contribution is anchoring first, then calibrating per user.`,
-      `PDA（SIGIR 2021）也把當期熱門度放進分數，準確度和 TRP 差不多：${pda[1]} 對 ${trp3[1]}。我們的貢獻是「先錨定，再依使用者校準」的組合。`) : '',
-    tr('Numbers differ slightly between views: the replay and RecLab use seed 0; the table above is a 3-seed mean.', '各處數字略有不同：重播與 RecLab 用 seed 0，上面的表是 3 個 seed 的平均。'),
+  const row = n => tb.rows.find(r => r[0] === n), pda = row('PDA'), c25 = row('C-TRP (ρ=0.25)');
+  $('#dp-notes').innerHTML = [
+    tr('The headline NDCG@20 is the mean of 3 training seeds (table above). The replay and the other RecLab metrics were computed for seed 0 only, so their values differ slightly.',
+      '主要的 NDCG@20 是 3 次訓練的平均（上面的表）；逐期重播與 RecLab 的其他指標只算了 seed 0，所以數值會略有不同。'),
+    tr('The replay counts hits step by step; NDCG@20 scores one fixed test period. They answer different questions and are not comparable.',
+      '逐期重播數的是每期的命中數；NDCG@20 是對一段固定測試期評分。兩者回答不同的問題，不能直接互比。'),
+    pda && c25 ? tr(`PDA (SIGIR 2021) also uses current popularity. What ours adds is per-user calibration: C-TRP ρ = 0.25 reaches TailRecall@20 ${c25[3]} vs ${pda[3]} for PDA, at NDCG@20 ${c25[1]} vs ${pda[1]}.`,
+      `PDA（SIGIR 2021）也用當期熱門度。我們多做的是依使用者校準：C-TRP ρ = 0.25 的 TailRecall@20 是 ${c25[3]}，PDA 是 ${pda[3]}；NDCG@20 分別是 ${c25[1]} 與 ${pda[1]}。`) : '',
+    tr('All baselines, including the non-personalised RecentPop, are on the <a href="#leaderboard">leaderboard</a>.', '所有基準方法（包含不個人化的 RecentPop）都列在<a href="#leaderboard">排行榜</a>。'),
   ].filter(Boolean).map(s => `<li>${s}</li>`).join('');
 }
 

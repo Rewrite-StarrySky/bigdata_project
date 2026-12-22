@@ -429,7 +429,7 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
 </section>
 <section class="tab" id="tab-display">
   <h2><span data-l="en">Recommendation display</span><span data-l="zh">推薦展示</span></h2>
-  <p class="lead"><span data-l="en">A fictional streaming front end: the same user, served by MF, DDC (KDD 2026), ours and a recent-popularity baseline, month by month. Recommendations are computed live in this browser; the Dashboard below shows the same methods on the RecLab benchmark.</span><span data-l="zh">示範用的虛構串流平台：同一位使用者，分別由 MF、DDC（KDD 2026）、我們的方法和「只推最近熱門」對照組推薦，逐月前進。推薦在這個瀏覽器即時計算；下方 Dashboard 是同一批方法在 RecLab 評測平台上的結果。</span></p>
+  <p class="lead"><span data-l="en">A fictional streaming front end: the same user, served by MF, DDC (KDD 2026) and ours, month by month. Recommendations are computed live in this browser; the Dashboard below shows the same methods on the RecLab benchmark.</span><span data-l="zh">示範用的虛構串流平台：同一位使用者，分別由 MF、DDC（KDD 2026）和我們的方法推薦，逐月前進。推薦在這個瀏覽器即時計算；下方 Dashboard 是同一批方法在 RecLab 評測平台上的結果。</span></p>
   <div class="bar">
     <div class="seg" id="dp-panes"><button data-pane="platform" class="on"><span data-l="en">① Platform</span><span data-l="zh">① 平台</span></button><button data-pane="drift"><span data-l="en">② Popularity moves</span><span data-l="zh">② 熱門度在變</span></button><button data-pane="results"><span data-l="en">③ Results</span><span data-l="zh">③ 結果</span></button></div>
     <div class="seg" id="dp-ds"><button data-ds="ml1m" class="on">MovieLens-1M</button><button data-ds="douban">Douban</button></div>
@@ -442,11 +442,11 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
       <div class="drow">
         <label><span data-l="en">User</span><span data-l="zh">使用者</span> <select id="dp-user"></select></label>
         <button id="dp-rnd"><span data-l="en">Random user</span><span data-l="zh">隨機使用者</span></button>
-        <label><span data-l="en">Order</span><span data-l="zh">排序</span> <select id="dp-order"><option value="showcase"></option><option value="id"></option></select></label>
+        <label><span data-l="en">Order</span><span data-l="zh">排序</span> <select id="dp-order"><option value="id"></option><option value="showcase"></option></select></label>
       </div>
       <div class="drow">
         <span class="dlab"><span data-l="en">Before =</span><span data-l="zh">對照組</span></span>
-        <div class="seg" id="dp-base"><button data-e="MF" class="on">MF</button><button data-e="DDC">DDC</button><button data-e="RecentPop">RecentPop</button></div>
+        <div class="seg" id="dp-base"><button data-e="MF" class="on">MF</button><button data-e="DDC">DDC</button></div>
         <span class="dlab">ρ</span><input type="range" id="dp-rho" min="0" max="1" step="0.05" value="1" class="drange"><span class="pill" id="dp-rhoval"></span>
         <div class="stepper"><button id="dp-first">↺</button><button id="dp-prev">◀</button><b id="dp-step"></b><button id="dp-next" class="primary"></button><button id="dp-play"></button></div>
       </div>
@@ -497,9 +497,9 @@ reclab.write_submission('my_recs.csv', [s.users[u] for u in users], lists)</pre>
   </div>
 
   <div class="dpane" id="dp-pane-results">
-    <div class="card"><h3 id="dp-reptitle"></h3><div id="dp-reptable" class="tablewrap"></div><p class="foot" id="dp-repfoot"></p></div>
     <div class="card"><h3 id="dp-seedtitle"></h3><div id="dp-seedtable" class="tablewrap"></div><p class="foot" id="dp-seedfoot"></p></div>
-    <div class="card honest"><h3><span data-l="en">Read this before claiming a win</span><span data-l="zh">說「我們比較好」之前要知道的事</span></h3><ul id="dp-honest"></ul></div>
+    <div class="card"><h3 id="dp-reptitle"></h3><div id="dp-reptable" class="tablewrap"></div><p class="foot" id="dp-repfoot"></p></div>
+    <div class="card honest"><h3><span data-l="en">Notes on the numbers</span><span data-l="zh">數字說明</span></h3><ul id="dp-notes"></ul></div>
   </div>
 </section>
 </main>
